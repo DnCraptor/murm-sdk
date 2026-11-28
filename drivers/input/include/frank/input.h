@@ -60,8 +60,9 @@ void frank_input_poll(void);
 
 /* The next key event; false when none is queued. */
 bool frank_input_key(frank_key_t *ev);
-/* Mouse motion since the last call, the wheel, the buttons (bit 0 left,
- * 1 right, 2 middle). False when no mouse moved or clicked. */
+/* Mouse motion since the last call, the wheel, the buttons held now (bit 0
+ * left, 1 right, 2 middle; also when the mouse did not move: a click, a drag
+ * held still). False when nothing moved and no button changed. */
 bool frank_input_mouse(int *dx, int *dy, int *wheel, uint8_t *buttons);
 /* Pad 0: the first USB pad or the first NES pad, merged; pad 1: the second. */
 uint32_t frank_input_pad(int n);

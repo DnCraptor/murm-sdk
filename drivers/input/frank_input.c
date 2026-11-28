@@ -143,23 +143,26 @@ bool frank_input_mouse(int *dx, int *dy, int *wheel, uint8_t *buttons) {
     if (m.has_motion) {
         x += m.dx;
         y += m.dy;
-        w += m.wheel;
-        b |= m.buttons;
         any = true;
     }
+    w += m.wheel;
+    b |= m.buttons;   /* held: a click without motion, a drag held still */
 #endif
 #ifdef FRANK_HAS_PS2
     int16_t px, py;
     int8_t pw;
-    uint8_t pb;
+    uint8_t pb = 0;
     if (ps2_mouse_get_state(&px, &py, &pw, &pb)) {
         x += px;
         y += py;
         w += pw;
-        b |= pb;
         any = true;
     }
+    b |= pb;
 #endif
+    static uint8_t last_b;
+    if (w || b != last_b) any = true;
+    last_b = b;
     *dx = x;
     *dy = y;
     *wheel = w;
