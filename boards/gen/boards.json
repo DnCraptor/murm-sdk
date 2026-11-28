@@ -1491,7 +1491,7 @@
    ]
   ],
   "sources": [
-   "murmulator hardware/frank_next (schematic, rev 1.xx)",
+   "frank-archive frank_next (schematic, rev 1.xx; was rh1tech/frank hardware/frank_next)",
    "frank-test core/board_table.c FRANK_BOARD_NEXT (netlist)",
    "frank-dos src/board_config.h BOARD_NX, boards/frank_next_master.h",
    "frank-duke3d common/platform/clocks.c (504 MHz on both halves)"
@@ -1763,7 +1763,7 @@
    ]
   ],
   "sources": [
-   "frank-lab frank_next2 (schematic, rev 2.xx, unbuilt)"
+   "rh1tech/frank hardware/frank_next2 (schematic, rev 2.xx, unbuilt)"
   ],
   "tape_in": 44,
   "usb": {
@@ -2268,7 +2268,7 @@
   },
   "role": "slave",
   "sources": [
-   "frank-lab frank_next2 (schematic and PCB, rev 2.xx, unbuilt)"
+   "rh1tech/frank hardware/frank_next2 (schematic and PCB, rev 2.xx, unbuilt)"
   ],
   "usb": {
    "native": "device"

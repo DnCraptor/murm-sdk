@@ -64,4 +64,4 @@ Generated from [`boards/na.yaml`](../../boards/na.yaml) by `tools/gen_boards.py`
 
 Shared (a build uses one of each group): sd vs sd_spi_fallback
 
-Sources: murmulator hardware/frank_next (schematic, rev 1.xx); frank-test core/board_table.c FRANK_BOARD_NEXT (netlist); frank-dos src/board_config.h BOARD_NX, boards/frank_next_master.h; frank-duke3d common/platform/clocks.c (504 MHz on both halves)
+Sources: frank-archive frank_next (schematic, rev 1.xx; was rh1tech/frank hardware/frank_next); frank-test core/board_table.c FRANK_BOARD_NEXT (netlist); frank-dos src/board_config.h BOARD_NX, boards/frank_next_master.h; frank-duke3d common/platform/clocks.c (504 MHz on both halves)

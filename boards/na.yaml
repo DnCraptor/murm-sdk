@@ -7,7 +7,7 @@ mcu: rp2350b
 role: master
 pair: SL
 sources:
-  - murmulator hardware/frank_next (schematic, rev 1.xx)
+  - frank-archive frank_next (schematic, rev 1.xx; was rh1tech/frank hardware/frank_next)
   - frank-test core/board_table.c FRANK_BOARD_NEXT (netlist)
   - frank-dos src/board_config.h BOARD_NX, boards/frank_next_master.h
   - frank-duke3d common/platform/clocks.c (504 MHz on both halves)

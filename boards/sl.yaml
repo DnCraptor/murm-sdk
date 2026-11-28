@@ -1,5 +1,5 @@
 # The slave half of FRANK Next rev A and FRANK Core 2 / 2U: pin-identical on all
-# three. Rev B's slave is wired differently (frank-lab frank_next2) and has no file yet.
+# three. Rev B's slave is wired differently (rh1tech/frank hardware/frank_next2): boards/sb.yaml.
 id: SL
 name: FRANK Next rev A / Core 2 (slave)
 covers: [FRANK Next rev A slave, FRANK Core 2 slave, FRANK Core 2U slave]
