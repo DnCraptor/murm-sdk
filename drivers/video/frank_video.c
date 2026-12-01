@@ -92,6 +92,7 @@ static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK
 #include "disphstx.h"
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
+#include "hardware/structs/bus_ctrl.h"
 #define VGA_RING 8
 static uint8_t vga_ring[VGA_RING][FRANK_VIDEO_W] __attribute__((aligned(4)));
 static int32_t ring_row[VGA_RING];
@@ -138,7 +139,11 @@ static void __not_in_flash_func(vga_idle)(void) {
         frames++;
         if (pal_pending) {
             for (int i = 0; i < 256; i++) pal565[i] = pal_next[i];
-            DispHstxVgaPal(palvga, pal565, 256);
+            /* both halves: DispHSTX takes the odd one on every other line,
+             * swapped each frame (its time dithering); left at zero they were
+             * black lines that moved a line down every other frame: the
+             * picture dim, striped and shaking (frank-blood, M2) */
+            DispHstxVgaPal2(palvga, pal565, 256);
             pal_pending = false;
         }
         if (vsync_fn) vsync_fn();
@@ -165,6 +170,9 @@ static void __not_in_flash_func(vga_idle)(void) {
 }
 static void vga_start(void (*idle)(void)) {
     user_idle = idle;
+    /* the scan-out's DMA first on the bus, as on HDMI (psx_video.c), not
+     * behind the cores' PSRAM traffic */
+    bus_ctrl_hw->priority = BUSCTRL_BUS_PRIORITY_DMA_W_BITS | BUSCTRL_BUS_PRIORITY_DMA_R_BITS;
     DispHstxVgaIdle = vga_idle;
     DispHstxVgaRunHere(&vmode);   /* never returns */
 }
