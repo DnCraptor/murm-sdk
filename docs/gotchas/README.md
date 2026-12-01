@@ -31,6 +31,7 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 - [HDMI, VGA and composite share GPIO12-19 on the M2 family](composite-vga-same-pins.md)
 - [Composite runs at 504 MHz only](composite-504-only.md)
 - [The capture stick needs ~15 s to lock on VGA](capture-vga-lock-time.md)
+- [The capture stick sends 5 frames a second at 1920x1080 raw](capture-raw-5fps.md)
 - [Keep your own state in watchdog scratch 0-3, never 4-7](watchdog-scratch-4.md)
 - [Wait for room in the ring the output actually drains](audio-free-follows-output.md)
 - [When two sources disagree about a pin, stop](pin-sources-disagree.md)

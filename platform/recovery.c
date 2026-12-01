@@ -259,6 +259,7 @@ void frank_crumb_report(void) {
  * or more still lets it record. The same tick, faster, is the profiler. */
 #define STALL_IRQ TIMER1_IRQ_0
 #define STALL_US  100000u
+#define WATCHDOG_MARGIN_US 300000u   /* 3 ticks of the stall check */
 #define PROF_SAMPLES 4096
 static uint32_t stall_seen_tick, stall_count;
 static uint32_t *prof_buf;
@@ -277,6 +278,20 @@ void __attribute__((used)) __not_in_flash_func(frank_stall_isr_c)(uint32_t *fram
     if (prof_buf && prof_n < PROF_SAMPLES) {
         prof_buf[prof_n++] = frame[6];
         if (prof_pairs && prof_n < PROF_SAMPLES) prof_buf[prof_n++] = frame[5];
+    }
+    /* The watchdog about to bite: reboot as frank_reboot() does, before it.
+     * Its own reset leaves PSRAM in QPI mode, which then answers the boot
+     * ROM's flash reads on the shared bus: the chip does not come back, not
+     * even into BOOTSEL, until it loses power (frank-blood, M2). Where it
+     * stood is kept for safe mode, as the stall check below keeps it. */
+    if (watchdog_on && (watchdog_hw->ctrl & WATCHDOG_CTRL_ENABLE_BITS) &&
+        watchdog_get_time_remaining_us() < WATCHDOG_MARGIN_US) {
+        if (stall_pc[0] != 0x57A11000u) {
+            stall_pc[0] = 0x57A11000u;
+            stall_pc[1] = frame[6];
+            stall_pc[2] = frame[5];
+        }
+        frank_reboot(false);
     }
     if (stall_div > 1 && ++stall_acc < stall_div) return;   /* the stall check stays at 100 ms */
     stall_acc = 0;
