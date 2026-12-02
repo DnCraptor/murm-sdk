@@ -521,6 +521,47 @@ void __not_in_flash_func(pio_usb_host_frame)(void) {
       pio_usb_ll_encode_tx_data(sof_packet, sizeof(sof_packet), sof_packet_encoded);
 }
 
+/*
+ * frank-sdk: the SOFs alone, for while the flash is written. A flash erase
+ * or program keeps the XIP (and the PSRAM on the same QMI) away for up to a
+ * few hundred ms, and the frame above (TinyUSB's callbacks, the SDK's alarm
+ * pool) runs from flash. Without SOFs a device suspends after 3 ms and drops
+ * off; TinyUSB then enumerates it again (half a second of its task), and an
+ * enumeration cut short by the next erase leaves it dead. This sends each
+ * connected port its SOF (full speed) or keep-alive (low speed) and nothing
+ * else: no transfers, no connection changes, no callbacks. All in SRAM
+ * (frank_input_flash_begin: a timer interrupt of its own, the rest masked).
+ */
+void __no_inline_not_in_flash_func(pio_usb_host_keepalive_frame)(void) {
+  if (!timer_active) {
+    return;
+  }
+  pio_port_t *pp = PIO_USB_PIO_PORT(0);
+  for (int root_idx = 0; root_idx < PIO_USB_ROOT_PORT_CNT; root_idx++) {
+    root_port_t *root = PIO_USB_ROOT_PORT(root_idx);
+    if (!(root->initialized && root->connected && !root->suspended)) {
+      continue;
+    }
+    configure_root_port(pp, root);
+    if (root->is_fullspeed) {
+      pio_usb_bus_usb_transfer(pp, sof_packet_encoded, sof_packet_encoded_len);
+    } else {
+      pio_usb_bus_usb_transfer(pp, keepalive_encoded, 1);
+    }
+  }
+  sof_count++;
+  uint16_t const sof_count_11b = sof_count & 0x7ff;
+  sof_packet[2] = sof_count_11b & 0xff;
+  sof_packet[3] = (calc_usb_crc5(sof_count_11b) << 3) | (sof_count_11b >> 8);
+  sof_packet_encoded_len =
+      pio_usb_ll_encode_tx_data(sof_packet, sizeof(sof_packet), sof_packet_encoded);
+  /* the no-response watchdog's clock: the time without transfers is not
+   * the device's silence */
+  for (int root_idx = 0; root_idx < PIO_USB_ROOT_PORT_CNT; root_idx++) {
+    root_last_good_us[root_idx] = get_time_us_32();
+  }
+}
+
 static bool __no_inline_not_in_flash_func(sof_timer)(repeating_timer_t *_rt) {
   (void)_rt;
 

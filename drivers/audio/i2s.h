@@ -52,6 +52,9 @@ void i2s_set_fill_callback(i2s_fill_cb_t cb);
 /* Start DMA playback immediately (fill callback must be set first).
  * Both ping-pong buffers are filled via the callback, then DMA begins. */
 void i2s_start(void);
+/* both DMA buffers silent until the IRQ fills them again (before a long
+ * stretch with interrupts off) */
+void i2s_silence(void);
 
 #ifdef __cplusplus
 }

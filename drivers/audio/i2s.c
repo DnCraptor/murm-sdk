@@ -47,7 +47,23 @@
  * Heretic's OPL rate, 8 KB of SRAM this port needs elsewhere. */
 #define DMA_BUFFER_MAX_SAMPLES 256 /* frank-quake2: 256-frame transfers */
 
-static uint32_t __attribute__((aligned(4)))
+/* Each buffer aligned to its size, and each channel's reads wrapped at it
+ * (channel_config_set_ring below): the IRQ puts a channel back at its
+ * buffer's start, and when the IRQ is late (a firmware writing its flash
+ * with interrupts off: frank-diablo's asset cache, 45 ms an erase) the chain
+ * restarted the channel where it ended, and it played on past its buffer into
+ * whatever followed it: crackles. Wrapped, it plays its own buffer again.
+ * FRANK_I2S_BUFFER_SECTION puts them in a section of the firmware's (the
+ * alignment's padding is SRAM it may not have). */
+#define DMA_BUFFER_BYTES (DMA_BUFFER_MAX_SAMPLES * 4)
+#define DMA_BUFFER_RING_BITS 10
+_Static_assert((1u << DMA_BUFFER_RING_BITS) == DMA_BUFFER_BYTES, "frank-sdk: the DMA ring is one buffer");
+#ifdef FRANK_I2S_BUFFER_SECTION
+#define DMA_BUFFER_PLACE __attribute__((section(FRANK_I2S_BUFFER_SECTION)))
+#else
+#define DMA_BUFFER_PLACE
+#endif
+static uint32_t __attribute__((aligned(DMA_BUFFER_BYTES))) DMA_BUFFER_PLACE
     dma_buffers[DMA_BUFFER_COUNT][DMA_BUFFER_MAX_SAMPLES];
 
 /* Bitmask of buffers the CPU is allowed to write (1 = free) */
@@ -157,6 +173,7 @@ void i2s_init(i2s_config_t *config) {
     channel_config_set_transfer_data_size(&cfg_a, DMA_SIZE_32);
     channel_config_set_dreq(&cfg_a, pio_get_dreq(audio_pio, audio_sm, true));
     channel_config_set_chain_to(&cfg_a, dma_channel_b);
+    channel_config_set_ring(&cfg_a, false, DMA_BUFFER_RING_BITS);
 
     dma_channel_config cfg_b = dma_channel_get_default_config(dma_channel_b);
     channel_config_set_read_increment(&cfg_b, true);
@@ -164,6 +181,7 @@ void i2s_init(i2s_config_t *config) {
     channel_config_set_transfer_data_size(&cfg_b, DMA_SIZE_32);
     channel_config_set_dreq(&cfg_b, pio_get_dreq(audio_pio, audio_sm, true));
     channel_config_set_chain_to(&cfg_b, dma_channel_a);
+    channel_config_set_ring(&cfg_b, false, DMA_BUFFER_RING_BITS);
 
     dma_channel_configure(dma_channel_a, &cfg_a,
                           &audio_pio->txf[audio_sm],
@@ -438,3 +456,7 @@ void i2s_start(void) {
     audio_running = true;
     dma_channel_start(dma_channel_a);
 }
+
+/* Both DMA buffers silent now: what plays until the IRQ fills them again
+ * (frank-diablo: before its flash writes, which hold the IRQ off) */
+void i2s_silence(void) { memset(dma_buffers, 0, sizeof(dma_buffers)); }

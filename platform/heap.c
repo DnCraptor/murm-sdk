@@ -23,6 +23,14 @@
 #include "frank/platform.h"
 #include "hardware/sync.h"
 
+/* FRANK_OWN_HEAP=1 (the firmware's compile definitions): the firmware brings
+ * its own malloc (newlib's _malloc_r & co) and frank-sdk's calls to it:
+ * frank_heap_init(), frank_heap_report(), frank_sram_malloc(),
+ * frank_psram_malloc() (frank-diablo: its heap has an arena of its own and
+ * frees the flash cache's blocks). frank-sdk's dlmalloc stays for it to use;
+ * only the C++ exception wrapper below is kept here. */
+#if !FRANK_OWN_HEAP
+
 #ifndef FRANK_SRAM_SMALL
 #define FRANK_SRAM_SMALL (14 * 1024)
 #endif
@@ -204,15 +212,21 @@ size_t _malloc_usable_size_r(struct _reent *r, void *p) {
     return p ? usable(p) : 0;
 }
 
+#endif /* !FRANK_OWN_HEAP */
+
 /* A thrown C++ exception never lives in PSRAM: libsupc++ counts its
  * references with LDREX/STREX, and a STREX to PSRAM never succeeds - the
  * first exception allocated there spun in __cxa_begin_catch for ever
  * (frank-ecat). Linked with -Wl,--wrap=__cxa_allocate_exception (frank.cmake
  * adds it for C++ firmware). */
 extern void *__real___cxa_allocate_exception(size_t n) __attribute__((weak));
+#if FRANK_OWN_HEAP
+void *__wrap___cxa_allocate_exception(size_t n) { return __real___cxa_allocate_exception(n); }   /* the firmware's heap decides */
+#else
 void *__wrap___cxa_allocate_exception(size_t n) {
     sram_only++;
     void *p = __real___cxa_allocate_exception(n);
     sram_only--;
     return p;
 }
+#endif

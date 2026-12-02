@@ -25,7 +25,10 @@
 volatile bool frank_verbose;
 volatile bool frank_scripted;
 
-#define MAX_CMDS 48
+#ifndef FRANK_CONSOLE_MAX_CMDS
+#define FRANK_CONSOLE_MAX_CMDS 48   /* the firmware's commands and frank-sdk's own */
+#endif
+#define MAX_CMDS FRANK_CONSOLE_MAX_CMDS
 static struct {
     const char *name, *help;
     frank_cmd_fn fn;
@@ -40,7 +43,9 @@ static char line[FRANK_CONSOLE_LINE];
 static volatile bool line_ready;
 
 void frank_console_add(const char *name, frank_cmd_fn fn, const char *help) {
-    for (int i = 0; i < ncmds; i++)
+    /* the last added first: a firmware's own command of a built-in's name
+     * (frank-diablo's "prof") takes its place */
+    for (int i = ncmds - 1; i >= 0; i--)
         if (!strcmp(cmds[i].name, name)) {
             cmds[i].fn = fn;
             cmds[i].help = help;

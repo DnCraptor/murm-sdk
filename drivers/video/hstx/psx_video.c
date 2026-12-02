@@ -61,7 +61,13 @@ static const psxv_mode_t *md_sel = &modes[0];
 #define MODE_PIXEL_HZ (md->pixel_hz)
 #define MODE_H_TOTAL_PIXELS (MODE_H_FRONT_PORCH + MODE_H_SYNC_WIDTH + MODE_H_BACK_PORCH + MODE_H_ACTIVE_PIXELS)
 #define MODE_V_TOTAL_LINES (MODE_V_FRONT_PORCH + MODE_V_SYNC_WIDTH + MODE_V_BACK_PORCH + MODE_V_ACTIVE_LINES)
+/* the widest mode a firmware uses (its blank line's size): PSXV_MAX_W=640
+ * saves 320 bytes of SRAM where 800x600 is never set (frank-diablo) */
+#ifdef PSXV_MAX_W
+#define MODE_MAX_H_ACTIVE PSXV_MAX_W
+#else
 #define MODE_MAX_H_ACTIVE 800
+#endif
 
 // A frame shorter than 80 % of the mode's period means the DMA lost its place
 static uint32_t mode_resync_us;
@@ -663,7 +669,7 @@ bool psxv_set_mode(int w, int h)
     for (unsigned i = 0; i < count_of(modes); i++)
         if (modes[i].h_active == w && modes[i].v_active == h)
             m = &modes[i];
-    if (!m)
+    if (!m || m->h_active > MODE_MAX_H_ACTIVE)
         return false;
     if (m == md_sel)
         return true;

@@ -323,7 +323,17 @@ target_include_directories(frank_storage INTERFACE
     ${FRANK_SDK_DIR}/drivers/storage/sd_spi
 )
 pico_generate_pio_header(frank_storage ${FRANK_SDK_DIR}/drivers/storage/sd_spi/spi.pio)
-if(FRANK_BOARD_SD_MODE STREQUAL "sdio")
+# FRANK_SD_SPI_ONLY=ON: an SDIO board's card over SPI alone, on its SDIO pins
+# (CLK, CMD as MOSI, DAT0 as MISO, DAT3 as CS: boards/*.yaml sd_spi_fallback),
+# PIO SPI, as frank-test runs FRANK Next's: no SDIO driver, its SRAM saved
+option(FRANK_SD_SPI_ONLY "An SDIO board's microSD over SPI only (its SDIO pins)" OFF)
+if(FRANK_SD_SPI_ONLY AND FRANK_BOARD_SD_MODE STREQUAL "sdio")
+    if(FRANK_BOARD_SD_SPI_FALLBACK_DAT3 STREQUAL "")
+        message(FATAL_ERROR "frank-sdk: FRANK_SD_SPI_ONLY: board ${FRANK_BOARD} has no sd_spi_fallback pins")
+    endif()
+    target_sources(frank_storage INTERFACE ${FRANK_SDK_DIR}/drivers/storage/sd_spi/sdcard.c)
+    target_compile_definitions(frank_storage INTERFACE FRANK_SD_SPI_ONLY=1)
+elseif(FRANK_BOARD_SD_MODE STREQUAL "sdio")
     target_sources(frank_storage INTERFACE
         ${FRANK_SDK_DIR}/drivers/storage/sdio/sd_sdio.c
         ${FRANK_SDK_DIR}/drivers/storage/sdio/sdio_rp2350.cpp

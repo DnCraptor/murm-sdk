@@ -59,6 +59,59 @@ static uint8_t mod_bit(uint8_t hid) {
     return hid >= 0xE0 && hid <= 0xE7 ? (uint8_t)(1u << (hid - 0xE0)) : 0;
 }
 
+/* ---- flash writes beside PIO-USB ----
+ * The firmware's own flash erases and programs (an asset cache, saves) wrap
+ * their flash call in these instead of save_and_disable_interrupts(). With
+ * PIO-USB, interrupts below priority 0x20 stay off as before (BASEPRI), and
+ * TIMER1 alarm 3, at priority 0, sends the USB SOFs every millisecond from
+ * SRAM (pio_usb_host_keepalive_frame): the keyboard and mouse stay awake
+ * through an erase. Everything on that path runs from SRAM and leaves the
+ * XIP and the PSRAM alone. Without PIO-USB, plain interrupts off. */
+#if FRANK_USB_HOST == 2
+#include "hardware/irq.h"
+#include "hardware/structs/timer.h"
+#include "pio_usb.h"
+#define KEEPALIVE_ALARM 3
+#define KEEPALIVE_IRQ TIMER1_IRQ_3
+#define KEEPALIVE_BASEPRI 0x20u
+
+static void __not_in_flash_func(keepalive_isr)(void) {
+    timer1_hw->intr = 1u << KEEPALIVE_ALARM;
+    timer1_hw->alarm[KEEPALIVE_ALARM] = timer1_hw->timerawl + 1000u;
+    pio_usb_host_keepalive_frame();
+}
+
+uint32_t __not_in_flash_func(frank_input_flash_begin)(void) {
+    static bool set_up;
+    if (!set_up) {
+        set_up = true;
+        irq_set_exclusive_handler(KEEPALIVE_IRQ, keepalive_isr);
+        irq_set_priority(KEEPALIVE_IRQ, 0);
+    }
+    uint32_t old;
+    __asm volatile("mrs %0, basepri" : "=r"(old));
+    const uint32_t pri = KEEPALIVE_BASEPRI;
+    __asm volatile("msr basepri, %0" ::"r"(pri) : "memory");
+    timer1_hw->intr = 1u << KEEPALIVE_ALARM;
+    timer1_hw->alarm[KEEPALIVE_ALARM] = timer1_hw->timerawl + 1000u;
+    hw_set_bits(&timer1_hw->inte, 1u << KEEPALIVE_ALARM);
+    irq_set_enabled(KEEPALIVE_IRQ, true);
+    return old;
+}
+
+void __not_in_flash_func(frank_input_flash_end)(uint32_t state) {
+    hw_clear_bits(&timer1_hw->inte, 1u << KEEPALIVE_ALARM);
+    timer1_hw->armed = 1u << KEEPALIVE_ALARM;   /* disarm */
+    timer1_hw->intr = 1u << KEEPALIVE_ALARM;
+    irq_set_enabled(KEEPALIVE_IRQ, false);
+    __asm volatile("msr basepri, %0" ::"r"(state) : "memory");
+}
+#else
+#include "hardware/sync.h"
+uint32_t __not_in_flash_func(frank_input_flash_begin)(void) { return save_and_disable_interrupts(); }
+void __not_in_flash_func(frank_input_flash_end)(uint32_t state) { restore_interrupts(state); }
+#endif
+
 void frank_input_init(void) {
 #if FRANK_USB_HOST
     usbhid_init();

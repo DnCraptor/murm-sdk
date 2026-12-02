@@ -22,7 +22,7 @@ __attribute__((weak)) DWORD get_fattime(void) {
 }
 
 const char *frank_sd_driver(void) {
-#if FRANK_SD_MODE_SDIO
+#if FRANK_SD_MODE_SDIO && !FRANK_SD_SPI_ONLY
     return "sdio";
 #else
     return "spi";
@@ -31,7 +31,7 @@ const char *frank_sd_driver(void) {
 
 static void cmd_sd(const char *args) {
     if (args[0] == 'b') {
-#if FRANK_SD_MODE_SDIO
+#if FRANK_SD_MODE_SDIO && !FRANK_SD_SPI_ONLY
         extern void sd_bench(void);
         sd_bench();
 #else

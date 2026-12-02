@@ -79,6 +79,13 @@ uint32_t frank_input_pad_nes(int n);
 /* "keys" console command: what is connected, the last events */
 void frank_input_report(void);
 
+/* Around the firmware's own flash erase/program, in place of
+ * save_and_disable_interrupts()/restore_interrupts(): with PIO-USB the USB
+ * SOFs go on meanwhile (from SRAM) and the devices stay connected. Both
+ * calls and the code between them in SRAM. */
+uint32_t frank_input_flash_begin(void);
+void frank_input_flash_end(uint32_t state);
+
 #ifdef __cplusplus
 }
 #endif
