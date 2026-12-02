@@ -25,13 +25,14 @@ uint32_t frank_audio_ring_mem[FRANK_HDMI_AUDIO_RING] __attribute__((weak));
 #define ring frank_audio_ring_mem
 static volatile uint32_t ring_w, ring_r;
 
-uint32_t frank_hdmi_audio_consumed(void) { return ring_r; }
+/* in SRAM: a firmware's mixer calls them from its loop on the video core */
+uint32_t __not_in_flash_func(frank_hdmi_audio_consumed)(void) { return ring_r; }
 
-unsigned frank_hdmi_audio_free(void) {
+unsigned __not_in_flash_func(frank_hdmi_audio_free)(void) {
     return FRANK_HDMI_AUDIO_RING - (ring_w - ring_r);
 }
 
-unsigned frank_hdmi_audio_write(const uint32_t *frames, unsigned n) {
+unsigned __not_in_flash_func(frank_hdmi_audio_write)(const uint32_t *frames, unsigned n) {
     unsigned room = frank_hdmi_audio_free();
     if (n > room) n = room;
     uint32_t w = ring_w;
@@ -235,11 +236,19 @@ static uint16_t pal16_next[256];
 static volatile bool pal_pending;
 /* the HSTX DMA reads a line one to two lines after its callback: four slots,
  * wide enough for the hi-res mode's native lines */
-static uint16_t lines[4][FRANK_VIDEO_HIRES_W] __attribute__((aligned(4)));
-static uint16_t black[FRANK_VIDEO_HIRES_W] __attribute__((aligned(4)));
+/* FRANK_VIDEO_NO_HIRES=1: a firmware that never asks for 640x480 keeps the
+ * line buffers at 320 pixels (3.2 KB of SRAM back: frank-carmageddon) */
+#if FRANK_VIDEO_NO_HIRES
+#define LINE_W FRANK_VIDEO_W
+#else
+#define LINE_W FRANK_VIDEO_HIRES_W
+#endif
+static uint16_t lines[4][LINE_W] __attribute__((aligned(4)));
+static uint16_t black[LINE_W] __attribute__((aligned(4)));
 static void (*vsync_fn)(void);
 
 /* 640x480: the row's own line, its 640 pixels sent 1:1 (PSXV_LINE_NATIVE) */
+#if !FRANK_VIDEO_NO_HIRES
 static void __not_in_flash_func(on_line_hires)(uint32_t out_line, psxv_line_t *line) {
     const uint8_t *src = row_fn && out_line < FRANK_VIDEO_HIRES_H ? row_fn(out_line) : NULL;
     line->mode = PSXV_LINE_NATIVE;
@@ -256,25 +265,53 @@ static void __not_in_flash_func(on_line_hires)(uint32_t out_line, psxv_line_t *l
     }
     line->pixels = dst;
 }
+#endif
 
 static void __not_in_flash_func(on_line)(uint32_t out_line, psxv_line_t *line) {
+#if !FRANK_VIDEO_NO_HIRES
     if (hires) {
         on_line_hires(out_line, line);
         return;
     }
+#endif
+    /* A row's two lines: it is turned into pixels once, on its first line;
+     * the second sends the same buffer (four of them, by row: the DMA reads
+     * a line one to two lines after its callback). Half the work on the
+     * core that runs the output (frank-carmageddon: its rasteriser too). */
     const uint32_t row = out_line >> 1;
-    const uint8_t *src = row_fn && row < FRANK_VIDEO_H ? row_fn(row) : NULL;
+    static bool row_black[4];
+    uint16_t *dst = lines[row & 3];
     line->mode = PSXV_LINE_DOUBLE;
+    if (row >= FRANK_VIDEO_H) {
+        line->pixels = black;
+        return;
+    }
+    if (out_line & 1) {
+        line->pixels = row_black[row & 3] ? black : dst;
+        return;
+    }
+    const uint8_t *src = row_fn && row < FRANK_VIDEO_H ? row_fn(row) : NULL;
+    row_black[row & 3] = !src;
     if (!src) {
         line->pixels = black;
         return;
     }
-    uint16_t *dst = lines[out_line & 3];
-    for (int x = 0; x < FRANK_VIDEO_W; x += 4) {
-        dst[x] = pal16[src[x]];
-        dst[x + 1] = pal16[src[x + 1]];
-        dst[x + 2] = pal16[src[x + 2]];
-        dst[x + 3] = pal16[src[x + 3]];
+    if (((uintptr_t)src & 3) == 0) {
+        /* four pixels a load, two a store */
+        const uint32_t *s = (const uint32_t *)src;
+        uint32_t *d = (uint32_t *)dst;
+        for (int i = 0; i < FRANK_VIDEO_W / 4; i++) {
+            const uint32_t p = s[i];
+            d[2 * i] = pal16[p & 0xff] | (uint32_t)pal16[(p >> 8) & 0xff] << 16;
+            d[2 * i + 1] = pal16[(p >> 16) & 0xff] | (uint32_t)pal16[p >> 24] << 16;
+        }
+    } else {
+        for (int x = 0; x < FRANK_VIDEO_W; x += 4) {
+            dst[x] = pal16[src[x]];
+            dst[x + 1] = pal16[src[x + 1]];
+            dst[x + 2] = pal16[src[x + 2]];
+            dst[x + 3] = pal16[src[x + 3]];
+        }
     }
     line->pixels = dst;
 }
@@ -328,7 +365,8 @@ void frank_video_start(void) { psxv_start(); }
 uint32_t frank_video_frame_count(void) { return psxv_frame_count; }
 const char *frank_video_backend(void) { return "hstx"; }
 static bool backend_mode(int w, int h) {
-    return (w == FRANK_VIDEO_W && h == FRANK_VIDEO_H) || (w == FRANK_VIDEO_HIRES_W && h == FRANK_VIDEO_HIRES_H);
+    return (w == FRANK_VIDEO_W && h == FRANK_VIDEO_H) ||
+           (!FRANK_VIDEO_NO_HIRES && w == FRANK_VIDEO_HIRES_W && h == FRANK_VIDEO_HIRES_H);
 }
 
 #elif FRANK_VIDEO_HDMI_BACKEND_PIO || FRANK_VIDEO_USE_PIO

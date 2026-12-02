@@ -10,6 +10,7 @@
  * The I2S/PWM choice on a shared mux: frank-dos's pin probe.
  */
 #include "frank/audio.h"
+#include "frank/platform.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -62,17 +63,20 @@ extern unsigned frank_hdmi_audio_free(void) __attribute__((weak));
 extern uint32_t frank_hdmi_audio_consumed(void) __attribute__((weak));
 static int out_kind = -1;
 
-unsigned frank_audio_free(void) {
+/* frank_audio_free/consumed/write in SRAM: a firmware's mixer calls them
+ * from its loop on the video core (frank-carmageddon: between its
+ * rasteriser's primitives) */
+unsigned __not_in_flash_func(frank_audio_free)(void) {
     if (out_kind == FRANK_AUDIO_HDMI) return frank_hdmi_audio_free ? frank_hdmi_audio_free() : 0;
     return out_kind < 0 ? 0 : FRANK_AUDIO_RING - (ring_w - ring_r);
 }
-uint32_t frank_audio_consumed(void) {
+uint32_t __not_in_flash_func(frank_audio_consumed)(void) {
     if (out_kind == FRANK_AUDIO_HDMI) return frank_hdmi_audio_consumed ? frank_hdmi_audio_consumed() : 0;
     return ring_r;
 }
 void frank_audio_set_volume(unsigned shift) { vol_shift = shift > 16 ? 16 : shift; }
 
-static unsigned ring_write(const uint32_t *frames, unsigned n) {
+static unsigned __not_in_flash_func(ring_write)(const uint32_t *frames, unsigned n) {
     unsigned room = frank_audio_free();
     if (n > room) n = room;
     uint32_t w = ring_w;
@@ -171,7 +175,9 @@ static bool start_i2s(uint32_t rate) {
  * the PWM wrap; the refill IRQ runs every PWM_BUF samples. */
 #ifdef FRANK_HAS_AUDIO_PWM
 #define PWM_BUF 256
-static uint32_t pwm_buf[2][2][PWM_BUF] __attribute__((aligned(4)));   /* [slice][half] */
+/* [slice][half]: from the SRAM heap when PWM is started (frank-carmageddon:
+ * 4 KB of SRAM a firmware playing to HDMI or I2S does not give up) */
+static uint32_t (*pwm_buf)[2][PWM_BUF];
 static int pwm_dma[2][2];
 static uint32_t pwm_wrap;
 static uint pwm_slice[2];
@@ -207,6 +213,8 @@ static void __not_in_flash_func(pwm_dma_irq)(void) {
 }
 
 static bool start_pwm(uint32_t rate) {
+    if (!pwm_buf) pwm_buf = frank_sram_malloc(sizeof(uint32_t) * 2 * 2 * PWM_BUF);
+    if (!pwm_buf) return false;
     pwm_slice[0] = pwm_gpio_to_slice_num(FRANK_AUDIO_PWM_LEFT);
     pwm_slice[1] = pwm_gpio_to_slice_num(FRANK_AUDIO_PWM_RIGHT);
     pwm_nslices = pwm_slice[0] == pwm_slice[1] ? 1 : 2;
@@ -267,7 +275,7 @@ static void stop_pwm(void) {
 /* ---------------- HDMI ---------------- */
 extern unsigned frank_hdmi_audio_write(const uint32_t *frames, unsigned n) __attribute__((weak));
 
-unsigned frank_audio_write(const uint32_t *frames, unsigned n) {
+unsigned __not_in_flash_func(frank_audio_write)(const uint32_t *frames, unsigned n) {
     if (out_kind == FRANK_AUDIO_HDMI) return frank_hdmi_audio_write ? frank_hdmi_audio_write(frames, n) : 0;
     return ring_write(frames, n);
 }
