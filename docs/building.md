@@ -23,13 +23,13 @@ frank_firmware(myfw)                          # the platform, linker script, con
 | `frank_audio` | `frank/audio.h` | `frank_audio_init(FRANK_AUDIO_AUTO / I2S / PWM / HDMI, rate)`, `frank_audio_write()` |
 | `frank_storage` | `frank/storage.h` | `frank_sd_mount()`, then FatFs (`f_open`...) |
 | `frank_input` | `frank/input.h` | `frank_input_poll()` each pass; keys as HID usages, mouse, `FRANK_PAD_*` |
-| `frank_link` | `frank/link.h` | Next / Core 2 only: `frank_link_init()`, `frank_link_hello()`, `frank_link_serve()` |
+| `frank_link` | `frank/link.h` | Next only: `frank_link_init()`, `frank_link_hello()`, `frank_link_serve()` |
 
 ## Build options
 
 | Option | Values | Default |
 |---|---|---|
-| `FRANK_BOARD` | M1 M2 NA NB C2 SL SB FZ FN Z0 PC TW AF OL, or GA GB XT (run time); C2 is experimental, a firmware need not support it | (required) |
+| `FRANK_BOARD` | M1 M2 NA NB SL SB FZ FN Z0 PC TW AF OL, or GA GB XT (run time) | (required) |
 | `FRANK_CONSOLE` | `usb` (CDC on the native port), `uart`, `none` | the board's |
 | `FRANK_RUNTIME_BOARD` | `ON`, `OFF` | `ON` for GA, GB, XT |
 | `FRANK_USB_HOST` | `native`, `pio`, `none` | PIO-USB where the board has it and the console is USB; the native port with a UART console; else none |

@@ -1,5 +1,5 @@
 /*
- * frank-sdk example: dual — the master and the slave of FRANK Next / Core 2.
+ * frank-sdk example: dual — the master and the slave of FRANK Next.
  *
  * The slave answers HELLO and ECHO (and REBOOT: ~C slaveboot~ on the master
  * puts it into BOOTSEL for its own flash). The master says hello, then

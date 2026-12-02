@@ -25,7 +25,7 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 - [The capture stick's audio pitch is wrong](capture-audio-pitch.md)
 - [NES pad: clock GPIO20, latch GPIO21](nespad-clock-latch.md)
 - [The master-slave link needs a whole PIO at GPIO base 16](link-pio-base.md)
-- [Core 2 / Next master: SWD at 1 MHz, no resets](core2-swd.md)
+- [Next master: SWD at 1 MHz, no resets](next-master-swd.md)
 - [Look at what is on the board before flashing it](shared-bench-board.md)
 - [Every firmware must recover from a hang with nobody at the board](hang-recovery.md)
 - [HDMI, VGA and composite share GPIO12-19 on the M2 family](composite-vga-same-pins.md)

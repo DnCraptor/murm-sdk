@@ -4,6 +4,6 @@
 
 **Cause.** FRANK, MegaFRANK, PGA: the same eight pins feed HDMI, the VGA resistor ladder, and the composite DAC (sync on base + 6). The detector cannot tell which is connected.
 
-**Fix.** One video output per build (a `shared` group in boards/m2.yaml). Next, Core 2, FZ and Z0 have HDMI only.
+**Fix.** One video output per build (a `shared` group in boards/m2.yaml). Next, FZ and Z0 have HDMI only.
 
 **Found in:** frank-test.

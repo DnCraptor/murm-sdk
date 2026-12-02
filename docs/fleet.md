@@ -13,7 +13,7 @@ frank-sdk build target it runs as, cross-checked pin for pin.
 | 4 | miniFRANK | `mini` | rp2350a | single | `M2` | auto | 4 |
 | 5 | zeroFRANK | `zero` | rp2350a | single | — | auto | 4 |
 | 6 | OldSkoolFRANK | `oldskool` | rp2350b | single | — | vga | 9 |
-| 7 | FRANK Core 2 | `core2` | rp2350b | master | `C2` | auto | 6 |
+| 7 | FRANK Core 2 | `core2` | rp2350b | master | — | auto | 6 |
 | 8 | Core 2 / FRANK Next (slave) | `core2-slave` | rp2350a | slave | `SL` | auto | 6 |
 | 9 | FRANK Next rev A | `next` | rp2350b | master | `NA` | auto | 9 |
 | 10 | Z0pa | `z0pa` | rp2350b | single | `Z0` | auto | 10 |

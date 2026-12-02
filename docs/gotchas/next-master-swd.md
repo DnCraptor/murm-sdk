@@ -1,4 +1,4 @@
-# Core 2 / Next master: SWD at 1 MHz, no resets
+# Next master: SWD at 1 MHz, no resets
 
 **Symptom.** openocd reset/halt wedges the debug port; an interrupted SWD flash boot-looped beyond SWD rescue.
 

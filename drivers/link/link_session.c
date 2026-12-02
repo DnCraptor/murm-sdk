@@ -1,5 +1,5 @@
 /*
- * frank-genesis — C2 inter-processor sound link
+ * frank-genesis — the master-slave sound link
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */

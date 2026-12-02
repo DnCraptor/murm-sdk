@@ -1,5 +1,5 @@
 /*
- * FRANK Core 2 — dual-RP2350 test firmware
+ * FRANK Next — the master-slave bus
  *
  * Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
  * https://github.com/rh1tech/frank
@@ -70,7 +70,7 @@ typedef struct {
 
 /* Claim two SMs on `pio`, load both programs, configure the pins and
  * grab two DMA channels. Starts at clkdiv 1.0 (maximum rate). Each bus
- * as the Core 2 and FRANK Next rev A wire it: D0..D7 upwards, CLK above
+ * as FRANK Next rev A wires it: D0..D7 upwards, CLK above
  * them, VALID above that. */
 void link_init(link_t *l, PIO pio,
                uint tx_data_base, uint rx_data_base,

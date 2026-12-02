@@ -523,7 +523,6 @@
   "slug": "core2",
   "mcu": "rp2350b",
   "role": "master",
-  "target": "C2",
   "caps": [
    "CAP_PSRAM_QMI",
    "CAP_SD",

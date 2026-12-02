@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [M1, M2, NA, NB, C2, SL, SB, FZ, FN, Z0, PC, TW, AF, OL]
+        board: [M1, M2, NA, NB, SL, SB, FZ, FN, Z0, PC, TW, AF, OL]
         example: [hello, video, diag]
         exclude:
           - {board: SL, example: video}   # the slaves have no HDMI
@@ -51,7 +51,6 @@ jobs:
           - {board: NB, example: dual, opts: ""}
           - {board: SB, example: dual, opts: ""}
           - {board: SL, example: dual, opts: ""}
-          - {board: C2, example: dual, opts: ""}
           - {board: GA, example: runtime, opts: ""}
           - {board: GB, example: runtime, opts: ""}
           - {board: XT, example: runtime, opts: ""}

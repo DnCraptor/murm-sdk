@@ -1,5 +1,5 @@
 /*
- * frank-sdk — the master-slave link's control frames (FRANK Next, Core 2).
+ * frank-sdk — the master-slave link's control frames (FRANK Next).
  *
  * Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
  * SPDX-License-Identifier: MIT

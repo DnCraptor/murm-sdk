@@ -403,7 +403,7 @@ else()
     target_compile_definitions(frank_input INTERFACE FRANK_USB_HOST=0)
 endif()
 
-# ---- the master-slave link (FRANK Next, Core 2): frank/link.h ----
+# ---- the master-slave link (FRANK Next): frank/link.h ----
 if(FRANK_BOARD_PAIR OR FRANK_BOARD_ROLE STREQUAL "slave")
     add_library(frank_link INTERFACE)
     target_sources(frank_link INTERFACE

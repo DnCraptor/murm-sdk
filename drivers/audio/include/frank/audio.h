@@ -6,7 +6,7 @@
  *
  * The firmware writes 16-bit stereo frames (left in the low half) into a ring;
  * the output drains it at the sample rate, silence when it runs dry.
- *   I2S   the board's DAC (TDA1387 on M2/C2, PCM5102A module on Z0) or the
+ *   I2S   the board's DAC (TDA1387 on M2, PCM5102A module on Z0) or the
  *         TLV320DAC3100 codec (Next, FZ: set up over I2C once BCLK runs);
  *         PIO + ping-pong DMA, its IRQ on the calling core (core 0: never the
  *         video core, the I2S IRQ there breaks HDMI timing);

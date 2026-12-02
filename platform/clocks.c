@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  *
  * From frank-duke3d / frank-shadowwarrior common/platform/clocks.c (the boot
- * and warm-restart fixes proven on FRANK Next and Core 2) and frank-dos
+ * and warm-restart fixes proven on FRANK Next) and frank-dos
  * (the flash read-delay rule and the Quad Enable fix-up).
  *
  * At 504 MHz:

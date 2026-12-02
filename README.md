@@ -10,7 +10,6 @@ hard-won lessons, and MCP servers that build, flash and check firmware on the be
 | `M1` | Murmulator 1.x + Pico 2 ("M1P2") | HDMI (PIO) | I2S, PWM, HDMI | USB, PS/2, NES |
 | `NA` + `SL` | FRANK Next rev A (1.xx), master + slave (`NX` before) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
 | `NB` + `SB` | FRANK Next rev B (2.xx), master + slave; no board built yet (the slave's link is wired mirrored: drivers/link's reversed layout) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
-| `C2` + `SL` | FRANK Core 2 / 2U, master + slave (experimental: firmware need not support it) | HDMI (HSTX) | I2S, HDMI | USB |
 | `FZ` | FRANK Z0 | HDMI (HSTX) | TLV320 (I2S), PCM5122 DAC HAT, HDMI | PIO-USB |
 | `FN` | FRANK Nano | HDMI (HSTX) | HDMI | PIO-USB |
 | `Z0` | Waveshare RP2350-PiZero | HDMI (PIO) | PCM5122 DAC HAT, I2S module, PWM, HDMI | USB / PIO-USB (PS/2 when not PIO-USB), NES |
@@ -61,13 +60,13 @@ cd mcp && python3 -m venv .venv && .venv/bin/pip install -e ".[test]"
 | `frank_audio` | `frank/audio.h` | I2S (+TLV320), PWM, HDMI: one ring |
 | `frank_storage` | `frank/storage.h` | microSD over SPI or SDIO, FatFs R0.15 |
 | `frank_input` | `frank/input.h` | USB host (native or PIO-USB), PS/2, NES pads |
-| `frank_link` | `frank/link.h` | the Next / Core 2 master-slave link |
+| `frank_link` | `frank/link.h` | the Next's master-slave link |
 
 ## Status
 
 Verified on FRANK Next: the platform, HDMI picture and sound, SDIO, the TLV320 at
 44.1 kHz, the recovery path. Built and linted for every board, not yet run on hardware:
-M1, M2, C2, FZ, FN, Z0, PC; VGA, composite, PWM audio, PS/2, NES pad, USB host, the link
+M1, M2, FZ, FN, Z0, PC; VGA, composite, PWM audio, PS/2, NES pad, USB host, the link
 (the Next's slave is not on USB on the bench).
 
 ## Licence
