@@ -48,8 +48,11 @@
 #ifndef FRANK_PIO_VIDEO
 #error "hdmi_murm: the board names no PIO for video (boards/<id>.yaml pio.video)"
 #endif
-#if defined(FRANK_CPU_MHZ) && FRANK_CPU_MHZ % 252
-#error "hdmi_murm: clk_sys must be a multiple of 252 MHz (a bit time is clk_sys / 252 MHz)"
+/* a bit time is clk_sys / 252 MHz: a whole number of cycles at 252 and 504;
+ * at 378 the divider's 1.5 alternates 1 and 2 cycles, which DVI monitors
+ * take too (the UKTailwind's top clock, reported working) */
+#if defined(FRANK_CPU_MHZ) && FRANK_CPU_MHZ % 126
+#error "hdmi_murm: clk_sys must be a multiple of 126 MHz (a bit time is clk_sys / 252 MHz)"
 #endif
 
 /* the IRQ's loops must stay loops: no memset/memcpy calls into flash */
