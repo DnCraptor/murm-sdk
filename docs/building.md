@@ -35,7 +35,7 @@ frank_firmware(myfw)                          # the platform, linker script, con
 | `FRANK_USB_HOST` | `native`, `pio`, `none` | PIO-USB where the board has it and the console is USB; the native port with a UART console; else none |
 | `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (504 MHz only: [why](gotchas/composite-504-only.md)) | `hdmi` |
 | `FRANK_VGA_BACKEND` | `hstx` (DispHSTX, GPIO12-19), `pio` (any pins) | `hstx` where the ladder is on GPIO12-19, else `pio` |
-| `FRANK_HDMI_BACKEND` | `hstx`, `pio` | the board's (PIO is the only one off GPIO12-19) |
+| `FRANK_HDMI_BACKEND` | `hstx`, `pio`, `murm` (plain DVI over PIO, murm386's: for older DVI monitors; no HDMI sound, 320x240 only, clk_sys a multiple of 252 MHz) | the board's (PIO is the only one off GPIO12-19) |
 | `FRANK_CPU_MHZ`, `FRANK_PSRAM_MHZ`, `FRANK_FLASH_MHZ`, `FRANK_*_RXDELAY` | | the board file's (tuned values) |
 
 The native USB port cannot be the console and the host at once: the build refuses

@@ -32,6 +32,7 @@ ps2: {kbd_clk: 2, kbd_dat: 3, mouse_clk: 0, mouse_dat: 1}
 nespad: {clk: 4, latch: 7, data: 6}
 led: {plain: 25}        # HEARTBEAT; also the RM2 Wi-Fi module's gSPI CS (RM2: clock 29, data 24, IRQ 23)
 pio:
+  video: 1               # the murm HDMI back-end (PIO); HSTX takes none
   i2s: 2
   ps2: 0
   nespad: 2

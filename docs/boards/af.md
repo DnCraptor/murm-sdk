@@ -9,7 +9,7 @@ Generated from [`boards/af.yaml`](../../boards/af.yaml) by `tools/gen_boards.py`
 - **Clocks:** CPU 252 MHz at 1.1 V, PSRAM ≤ 133 MHz, flash ≤ 66 MHz
 - **Console:** USB CDC by default; UART1 TX GPIO8 / RX GPIO9
 - **HDMI:** HSTX on GPIO12-19 (clock pair GPIO12)
-- **PIO:** sd → PIO0, i2s → PIO1, pio_usb → PIO2; PIO0 base 16, PIO1 base 0, PIO2 base 0
+- **PIO:** video → PIO1, sd → PIO0, i2s → PIO1, pio_usb → PIO2; PIO0 base 16, PIO1 base 0, PIO2 base 0
 
 | GPIO | Function |
 |---:|---|

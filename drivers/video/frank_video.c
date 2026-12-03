@@ -18,6 +18,8 @@
 #endif
 
 /* ---- the audio ring: one writer (the firmware), one reader (the line IRQ) ---- */
+/* not with murm (DVI only): no frank_hdmi_audio_*, so frank_audio has no HDMI */
+#if !FRANK_VIDEO_HDMI_MURM
 
 /* frank_audio's ring storage when it is linked (one output plays at a time),
  * else this one */
@@ -50,6 +52,7 @@ static inline uint32_t __not_in_flash_func(ring_take)(void) {
     ring_r = r + 1;
     return f;
 }
+#endif
 
 static frank_video_row_fn row_fn;
 static const uint8_t *fb_ptr;
@@ -224,6 +227,27 @@ uint32_t frank_video_frame_count(void) { return tv_fields; }
 const char *frank_video_backend(void) { return "composite"; }
 static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK_VIDEO_H; }
 
+#elif FRANK_VIDEO_HDMI_MURM
+/* ================= murm: plain DVI over PIO (murm386's), any board's pins ================= */
+/* cmake -DFRANK_HDMI_BACKEND=murm: for the older DVI monitors that refuse the
+ * other back-ends. 320x240 only, no sound over HDMI. */
+#include "hdmi_murm.h"
+
+static const uint8_t *__not_in_flash_func(on_row)(uint32_t row) {
+    return row_fn ? row_fn(row) : NULL;
+}
+void frank_video_init(void) {
+    hdmi_murm_init();
+    hdmi_murm_set_row_callback(on_row);
+}
+void frank_video_set_vsync_callback(void (*fn)(void)) { hdmi_murm_set_vsync_callback(fn); }
+void frank_video_set_palette(const uint8_t *rgb, int stride) { hdmi_murm_set_palette(rgb, stride); }
+void frank_video_set_dvi(bool dvi) { (void)dvi; }   /* DVI only */
+void frank_video_start(void) { hdmi_murm_start(); }
+uint32_t frank_video_frame_count(void) { return hdmi_murm_frame_count; }
+const char *frank_video_backend(void) { return "murm"; }
+static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK_VIDEO_H; }
+
 /* the back-end: the board's (boards/<id>.yaml video.hdmi.backend), or PIO on an
  * HSTX board when the build asks (cmake -DFRANK_HDMI_BACKEND=pio) */
 #elif FRANK_VIDEO_HDMI_BACKEND_HSTX && !FRANK_VIDEO_USE_PIO
@@ -238,6 +262,9 @@ static volatile bool pal_pending;
  * wide enough for the hi-res mode's native lines */
 /* FRANK_VIDEO_NO_HIRES=1: a firmware that never asks for 640x480 keeps the
  * line buffers at 320 pixels (3.2 KB of SRAM back: frank-carmageddon) */
+#ifndef FRANK_VIDEO_NO_HIRES
+#define FRANK_VIDEO_NO_HIRES 0   /* backend_mode() tests it in C, not only in #if */
+#endif
 #if FRANK_VIDEO_NO_HIRES
 #define LINE_W FRANK_VIDEO_W
 #else

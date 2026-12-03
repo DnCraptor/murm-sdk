@@ -152,6 +152,7 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 #define FRANK_PSRAM_BYTES (8 * 1024 * 1024)
 
 // PIO instance per driver, and the GPIO base each instance needs
+#define FRANK_PIO_VIDEO 1
 #define FRANK_PIO_SD 0
 #define FRANK_PIO_I2S 1
 #define FRANK_PIO_PIO_USB 2

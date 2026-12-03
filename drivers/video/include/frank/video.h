@@ -10,7 +10,10 @@
  * PIO boards (Z0, M1: drivers/video/pio, frank-quake2's hdmi_pio) alike, each
  * with sound (HDMI data islands) or without (DVI). An HSTX board can take the
  * PIO back-end too: cmake -DFRANK_HDMI_BACKEND=pio. HSTX boards also have
- * 16-bit lines and 800x600 through psx_video.h itself.
+ * 16-bit lines and 800x600 through psx_video.h itself. Any HDMI board can
+ * take murm (cmake -DFRANK_HDMI_BACKEND=murm, drivers/video/murm): plain DVI
+ * over PIO for older DVI monitors, 320x240 only, no HDMI sound (no
+ * frank_hdmi_audio_*: frank_audio has no HDMI output then).
  *
  * The output is chosen per build, as the pins are shared (cmake
  * -DFRANK_VIDEO_OUT=hdmi|vga|composite; hdmi is the default): VGA through the

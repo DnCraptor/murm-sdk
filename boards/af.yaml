@@ -47,6 +47,7 @@ gpio:                   # the rest the board wires, claimed so nothing else take
   esp_busy: 3
   esp_irq: 23
 pio:
+  video: 1               # the murm HDMI back-end (PIO), beside I2S; HSTX takes none
   sd: 0
   i2s: 1
   pio_usb: 2

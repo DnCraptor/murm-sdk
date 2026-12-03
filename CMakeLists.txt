@@ -132,8 +132,11 @@ elseif(FRANK_VIDEO_OUT STREQUAL "composite")
     target_compile_definitions(frank_video INTERFACE FRANK_VIDEO_OUT_COMPOSITE=1
         TV_BASE_PIN=FRANK_VIDEO_COMPOSITE_BASE "PIO_VIDEO=PIO_INSTANCE(FRANK_PIO_VIDEO)")
 endif()
-# the board's back-end, or PIO on an HSTX board (HSTX only reaches GPIO12-19)
-set(FRANK_HDMI_BACKEND "${FRANK_BOARD_VIDEO_BACKEND}" CACHE STRING "HDMI back-end: hstx or pio")
+# the board's back-end, or PIO on an HSTX board (HSTX only reaches GPIO12-19);
+# murm on any board: murm386's plain DVI over PIO, for the older DVI monitors
+# the other two lose (no HDMI sound, 320x240 only, clk_sys a multiple of 252 MHz)
+set(FRANK_HDMI_BACKEND "${FRANK_BOARD_VIDEO_BACKEND}" CACHE STRING "HDMI back-end: hstx, pio or murm")
+set_property(CACHE FRANK_HDMI_BACKEND PROPERTY STRINGS hstx pio murm)
 if(FRANK_HDMI_BACKEND STREQUAL "hstx" AND NOT FRANK_BOARD_VIDEO_BACKEND STREQUAL "hstx")
     message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD}'s HDMI pins are out of HSTX's reach: FRANK_HDMI_BACKEND=pio")
 endif()
@@ -142,6 +145,13 @@ if(FRANK_HDMI_BACKEND STREQUAL "pio" AND FRANK_BOARD_VIDEO_BACKEND STREQUAL "hst
 endif()
 if(NOT FRANK_VIDEO_OUT STREQUAL "hdmi")
     # no HDMI sources
+elseif(FRANK_HDMI_BACKEND STREQUAL "murm")
+    if(FRANK_BOARD_VIDEO_BACKEND STREQUAL "")
+        message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD} has no HDMI")
+    endif()
+    target_sources(frank_video INTERFACE ${FRANK_SDK_DIR}/drivers/video/murm/hdmi_murm.c)
+    target_include_directories(frank_video INTERFACE ${FRANK_SDK_DIR}/drivers/video/murm)
+    target_compile_definitions(frank_video INTERFACE FRANK_VIDEO_HDMI_MURM=1)
 elseif(FRANK_HDMI_BACKEND STREQUAL "hstx")
     target_sources(frank_video INTERFACE
         ${FRANK_SDK_DIR}/drivers/video/hstx/psx_video.c

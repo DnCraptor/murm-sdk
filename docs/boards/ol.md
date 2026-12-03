@@ -9,7 +9,7 @@ Generated from [`boards/ol.yaml`](../../boards/ol.yaml) by `tools/gen_boards.py`
 - **Clocks:** CPU 504 MHz at 1.65 V, PSRAM ≤ 133 MHz, flash ≤ 66 MHz
 - **Console:** USB CDC by default; UART0 TX GPIO0 / RX GPIO1
 - **HDMI:** HSTX on GPIO12-19 (clock pair GPIO14)
-- **PIO:** i2s → PIO0; PIO0 base 0
+- **PIO:** video → PIO1, i2s → PIO0; PIO0 base 0, PIO1 base 0
 
 | GPIO | Function |
 |---:|---|

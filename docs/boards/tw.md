@@ -9,7 +9,7 @@ Generated from [`boards/tw.yaml`](../../boards/tw.yaml) by `tools/gen_boards.py`
 - **Clocks:** CPU 504 MHz at 1.65 V, PSRAM ≤ 100 MHz, flash ≤ 66 MHz
 - **Console:** UART by default; UART1 TX GPIO8 / RX GPIO9
 - **HDMI:** HSTX on GPIO12-19 (clock pair GPIO12)
-- **PIO:** i2s → PIO2, ps2 → PIO0, nespad → PIO2; PIO0 base 0, PIO2 base 0
+- **PIO:** video → PIO1, i2s → PIO2, ps2 → PIO0, nespad → PIO2; PIO0 base 0, PIO1 base 0, PIO2 base 0
 
 | GPIO | Function |
 |---:|---|

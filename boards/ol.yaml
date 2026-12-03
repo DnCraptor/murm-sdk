@@ -41,4 +41,5 @@ gpio:
   hdmi_cec: 20
   hdmi_hpd: 21
 pio:
+  video: 1               # the murm HDMI back-end (PIO); HSTX takes none
   i2s: 0

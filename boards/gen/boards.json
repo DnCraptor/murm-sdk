@@ -171,7 +171,8 @@
   "pio": {
    "i2s": 1,
    "pio_usb": 2,
-   "sd": 0
+   "sd": 0,
+   "video": 1
   },
   "pio_gpio_base": {
    "0": 16,
@@ -1690,10 +1691,12 @@
   "mcu": "rp2350b",
   "name": "Olimex RP2350pc",
   "pio": {
-   "i2s": 0
+   "i2s": 0,
+   "video": 1
   },
   "pio_gpio_base": {
-   "0": 0
+   "0": 0,
+   "1": 0
   },
   "psram": {
    "bytes": "8M",
@@ -2346,10 +2349,12 @@
   "pio": {
    "i2s": 2,
    "nespad": 2,
-   "ps2": 0
+   "ps2": 0,
+   "video": 1
   },
   "pio_gpio_base": {
    "0": 0,
+   "1": 0,
    "2": 0
   },
   "ps2": {

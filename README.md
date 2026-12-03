@@ -21,7 +21,9 @@ hard-won lessons, and MCP servers that build, flash and check firmware on the be
 | `HOST` | the desktop (SDL2): `cmake -S host -DAPP_DIR=...` | window | SDL | keyboard, mouse |
 
 Every HDMI output carries sound (data islands) or runs as DVI (`frank_video_set_dvi`); a
-board with HSTX pins can take the PIO back-end too (`-DFRANK_HDMI_BACKEND=pio`).
+board with HSTX pins can take the PIO back-end too (`-DFRANK_HDMI_BACKEND=pio`). Every HDMI
+board can take `-DFRANK_HDMI_BACKEND=murm`: murm386's plain DVI over PIO (no data islands,
+preambles or guard bands), for the older DVI monitors the other two lose; no HDMI sound.
 `boards/unverified/` holds boards whose sources contradict themselves (Pimoroni Pico DV).
 
 `boards/fleet/` is the run-time side: every board frank-test can identify (14 and a
