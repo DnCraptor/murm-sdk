@@ -354,10 +354,10 @@
    }
   },
   "clocks": {
-   "cpu_mhz": 378,
+   "cpu_mhz": 504,
    "flash_mhz": 66,
    "psram_mhz": 133,
-   "vreg": 1.5
+   "vreg": 1.65
   },
   "console": {
    "default": "usb",
@@ -2221,10 +2221,10 @@
    }
   },
   "clocks": {
-   "cpu_mhz": 504,
+   "cpu_mhz": 378,
    "flash_mhz": 66,
    "psram_mhz": 100,
-   "vreg": 1.65
+   "vreg": 1.5
   },
   "console": {
    "default": "uart",
