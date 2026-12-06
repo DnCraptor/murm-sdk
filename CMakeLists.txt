@@ -399,7 +399,7 @@ endif()
 set(_hid ${FRANK_SDK_DIR}/drivers/input/usbhid)
 if(FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "pio")
     target_sources(frank_input INTERFACE
-        ${_hid}/hid_app.c ${_hid}/hid_pad_layout.c ${_hid}/hid_ri.c ${_hid}/hid_rip.c ${_hid}/xinput_host.c)
+        ${_hid}/hid_app.c ${_hid}/hid_mouse.c ${_hid}/hid_pad_layout.c ${_hid}/hid_ri.c ${_hid}/hid_rip.c ${_hid}/xinput_host.c)
     target_include_directories(frank_input INTERFACE ${_hid})
     target_link_libraries(frank_input INTERFACE tinyusb_host tinyusb_board hardware_dma)
     if(FRANK_USB_HOST STREQUAL "pio")

@@ -127,6 +127,8 @@ size_t frank_sram_free(void);
  * the call and froze core 0. Then the USB interrupt goes off and stays off
  * until the next boot. Call from the main loop, never from an interrupt. */
 void frank_usb_poll(void (*task)(void));
+/* true once the USB host was switched off (a task that never finished) */
+bool frank_usb_dead(void);
 
 #ifdef __cplusplus
 }

@@ -468,10 +468,22 @@ static int64_t usb_guard_cb(alarm_id_t id, void *user) {
     return 0;
 }
 
+/* A task that runs on for 3 s means a device that will not enumerate (its
+ * interrupts never let the task finish): the host goes off. 1 s was too
+ * short: a hub and two devices enumerating at once (TinyUSB waits 450 ms to
+ * debounce each attach) took longer, and the working keyboard and mouse were
+ * switched off with it. */
+#define USB_TASK_LIMIT_MS 3000
+
 void frank_usb_poll(void (*task)(void)) {
     if (usb_dead || !task) return;
-    alarm_id_t guard = add_alarm_in_ms(1000, usb_guard_cb, NULL, true);
+    uint32_t t0 = time_us_32();
+    alarm_id_t guard = add_alarm_in_ms(USB_TASK_LIMIT_MS, usb_guard_cb, NULL, true);
     task();
     if (guard > 0) cancel_alarm(guard);
-    if (usb_dead) printf("USB host: the device on the port does not enumerate, host off until reboot\n");
+    if (usb_dead)
+        printf("USB host: the task ran %lu ms (a device that does not enumerate), host off until reboot\n",
+               (unsigned long)((time_us_32() - t0) / 1000));
 }
+
+bool frank_usb_dead(void) { return usb_dead; }

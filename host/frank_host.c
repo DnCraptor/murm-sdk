@@ -83,6 +83,7 @@ void *frank_psram_malloc(size_t n) { return malloc(n); }
 void frank_heap_report(void) { printf("heap: the host's\n"); }
 size_t frank_sram_free(void) { return 512 * 1024; }
 void frank_usb_poll(void (*task)(void)) { if (task) task(); }
+bool frank_usb_dead(void) { return false; }
 
 unsigned frank_psram_cs(void) { return 0; }
 size_t frank_psram_size(void) { return FRANK_PSRAM_BYTES; }

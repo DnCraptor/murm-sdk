@@ -8,6 +8,14 @@
  */
 
 #include "hid_pad_layout.h"
+#include "hid_mouse.h"
+#include "hardware/structs/usb_dpram.h"
+#include "hardware/address_mapped.h"
+#include "pico/time.h"
+#include "hardware/regs/usb.h"
+#include "hardware/irq.h"
+#include "hardware/structs/usb.h"
+#include "frank/platform.h"
 #include "tusb.h"
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
@@ -154,19 +162,94 @@ static void process_kbd_report(hid_keyboard_report_t const *report, hid_keyboard
 // Process mouse report
 //--------------------------------------------------------------------
 
-static void process_mouse_report(hid_mouse_report_t const *report) {
-    // Standard boot protocol mouse report
-    // Note: Y axis inverted for Duke3D (positive Y = forward in game)
-    cumulative_dx += report->x;
-    cumulative_dy += -report->y;  // Invert Y for correct forward/back
-    cumulative_wheel += report->wheel;
-    current_buttons = report->buttons & 0x07;
+// Each mouse's report as its descriptor lays it out (hid_mouse.c): read by
+// it once the mouse is in the report protocol; invalid: the boot report
+static hid_mouse_layout_t mouse_layout[CFG_TUH_HID];
+// a keyboard's report ID in the report protocol (0: none): its reports
+// start with it, and the interface's other reports (media keys) are skipped
+static uint8_t kbd_report_id[CFG_TUH_HID];
+static uint8_t mouse_daddr[CFG_TUH_HID];
+static uint32_t usbhid_task_calls;
+static uint32_t enum_stuck_since, host_resets; /* the enumeration watchdog (usbhid_task) */
+static uint8_t hid_dev_addr(int i) { return mouse_daddr[i]; }
 
-    if (report->x != 0 || report->y != 0) {
+static int16_t clamp16(int32_t v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : (int16_t)v; }
+
+static void mouse_motion(int dx, int dy, int wheel, uint8_t buttons) {
+    // Note: Y axis inverted for Duke3D (positive Y = forward in game)
+    cumulative_dx = clamp16(cumulative_dx + dx);
+    cumulative_dy = clamp16(cumulative_dy - dy);  // Invert Y for correct forward/back
+    int32_t w = cumulative_wheel + wheel;
+    cumulative_wheel = (int8_t)(w > 127 ? 127 : w < -128 ? -128 : w);
+    current_buttons = buttons & 0x07;
+    if (dx != 0 || dy != 0) {
         mouse_has_motion = 1;
     }
+}
 
+static void process_mouse_report(hid_mouse_report_t const *report) {
+    // Standard boot protocol mouse report
+    mouse_motion(report->x, report->y, report->wheel, report->buttons);
     prev_mouse_report = *report;
+}
+
+// A mouse's report, decoded as the protocol it is in and its length say
+// (hid_mouse.c). The report protocol is never asked for: the decoding needs
+// it not (each kind of report is told by its length and report ID), and a
+// 2.4 GHz receiver (3151:3020) sent nothing more once asked for it.
+static uint16_t mouse_reports[CFG_TUH_HID];
+static uint32_t mouse_total[CFG_TUH_HID], mouse_decoded[CFG_TUH_HID];
+static int mouse_last[CFG_TUH_HID][4];
+
+static void process_mouse(uint8_t dev_addr, uint8_t instance, uint8_t const *report, uint16_t len) {
+    if (instance >= CFG_TUH_HID || !mouse_layout[instance].valid) {
+        if (len >= 3)
+            process_mouse_report((hid_mouse_report_t const *)report);
+        return;
+    }
+    bool rp = tuh_hid_get_protocol(dev_addr, instance) == HID_PROTOCOL_REPORT;
+    uint16_t nrep = ++mouse_reports[instance];
+    if (nrep <= 5)
+        printf("USB mouse report %u: %u bytes, %s protocol: %02X %02X %02X %02X %02X %02X\n", nrep, len,
+               rp ? "report" : "boot", report[0], len > 1 ? report[1] : 0, len > 2 ? report[2] : 0,
+               len > 3 ? report[3] : 0, len > 4 ? report[4] : 0, len > 5 ? report[5] : 0);
+    int dx, dy, wheel;
+    uint8_t buttons;
+    mouse_total[instance]++;
+    if (hid_mouse_decode_report(&mouse_layout[instance], rp, report, len, &dx, &dy, &wheel, &buttons)) {
+        mouse_decoded[instance]++;
+        mouse_last[instance][0] = dx;
+        mouse_last[instance][1] = dy;
+        mouse_last[instance][2] = wheel;
+        mouse_last[instance][3] = buttons;
+        mouse_motion(dx, dy, wheel, buttons);
+    }
+}
+
+/* the mice's reports so far, for a console command */
+void usbhid_mouse_report(void) {
+    for (int i = 0; i < CFG_TUH_HID; i++)
+        if (mouse_layout[i].valid)
+            printf("USB mouse %d: %lu reports, %lu decoded, last dx %d dy %d wheel %d buttons %d\n", i,
+                   (unsigned long)mouse_total[i], (unsigned long)mouse_decoded[i], mouse_last[i][0], mouse_last[i][1],
+                   mouse_last[i][2], mouse_last[i][3]);
+    printf("USB mouse pending: dx %d dy %d buttons %d motion %d; host %s\n", cumulative_dx, cumulative_dy,
+           current_buttons, mouse_has_motion, frank_usb_dead() ? "OFF (the guard)" : "on");
+    printf("USB host: restarted %lu times (hung enumerations)\n", (unsigned long)host_resets);
+    printf("USB host: task ran %lu times, USBCTRL_IRQ %s, INTS 0x%08lx INTE 0x%08lx SIE_STATUS 0x%08lx\n",
+           (unsigned long)usbhid_task_calls, irq_is_enabled(USBCTRL_IRQ) ? "enabled" : "DISABLED",
+           (unsigned long)usb_hw->ints, (unsigned long)usb_hw->inte, (unsigned long)usb_hw->sie_status);
+    for (uint8_t a = 1; a <= 4; a++)
+        if (tuh_mounted(a))
+            printf("USB device %u: mounted\n", a);
+    for (int i = 0; i < CFG_TUH_HID; i++)
+        if (mouse_layout[i].valid)
+            printf("USB mouse %d: endpoint %s\n", i, tuh_hid_receive_ready(hid_dev_addr(i), (uint8_t)i) ? "idle (not armed!)" : "armed");
+}
+
+void tuh_hid_set_protocol_complete_cb(uint8_t dev_addr, uint8_t idx, uint8_t protocol) {
+    (void)dev_addr;
+    printf("USB HID %u: protocol %s\n", idx, protocol == HID_PROTOCOL_REPORT ? "report" : "boot");
 }
 
 
@@ -468,7 +551,12 @@ static void process_generic_report(uint8_t dev_addr, uint8_t instance, uint8_t c
                 prev_kbd_report = *(hid_keyboard_report_t const *)report;
                 break;
             case HID_USAGE_DESKTOP_MOUSE:
-                process_mouse_report((hid_mouse_report_t const *)report);
+                // the layout wants the report id back (the composite branch above stripped it)
+                if (instance < CFG_TUH_HID && mouse_layout[instance].valid)
+                    process_mouse(dev_addr, instance, rpt_info->report_id ? report - 1 : report,
+                                  rpt_info->report_id ? (uint16_t)(len + 1) : len);
+                else
+                    process_mouse_report((hid_mouse_report_t const *)report);
                 break;
             case HID_USAGE_DESKTOP_GAMEPAD:
             case HID_USAGE_DESKTOP_JOYSTICK:
@@ -499,6 +587,16 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *desc_re
     if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) {
         keyboard_connected = 1;
         printf("USB keyboard connected\n");
+        if (instance < CFG_TUH_HID) {
+            tuh_hid_report_info_t ri[MAX_REPORT];
+            uint8_t n = desc_report ? tuh_hid_parse_report_descriptor(ri, MAX_REPORT, desc_report, desc_len) : 0;
+            kbd_report_id[instance] = 0;
+            for (uint8_t i = 0; i < n; i++)
+                if (ri[i].usage_page == HID_USAGE_PAGE_DESKTOP && ri[i].usage == HID_USAGE_DESKTOP_KEYBOARD)
+                    kbd_report_id[instance] = ri[i].report_id;
+            if (kbd_report_id[instance])
+                printf("USB keyboard: report %u\n", kbd_report_id[instance]);
+        }
     } else if (itf_protocol == HID_ITF_PROTOCOL_MOUSE) {
         mouse_connected = 1;
         printf("USB mouse connected\n");
@@ -538,6 +636,29 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *desc_re
             hid_info[instance].report_count = n;
         }
         printf("USB HID device %04X:%04X (%u reports)\n", vid, pid, hid_info[instance].report_count);
+    }
+
+    // Mice: the report's layout from the descriptor, and the report protocol
+    // to read it by (many mice never send the boot report they are asked
+    // for: a report ID first, 12- or 16-bit X and Y). An interface of no
+    // boot protocol is a mouse when one of its reports is.
+    if (instance < CFG_TUH_HID) {
+        bool mouse = itf_protocol == HID_ITF_PROTOCOL_MOUSE;
+        if (itf_protocol == HID_ITF_PROTOCOL_NONE && !gp_is_pad[instance])
+            for (uint8_t i = 0; i < hid_info[instance].report_count; i++)
+                if (hid_info[instance].report_info[i].usage_page == HID_USAGE_PAGE_DESKTOP &&
+                    hid_info[instance].report_info[i].usage == HID_USAGE_DESKTOP_MOUSE)
+                    mouse = true;
+        memset(&mouse_layout[instance], 0, sizeof(mouse_layout[instance]));
+        if (mouse && hid_mouse_parse(&mouse_layout[instance], desc_report, desc_len)) {
+            hid_mouse_layout_t const *m = &mouse_layout[instance];
+            printf("USB mouse %04X:%04X: report %u, X %u+%u, Y %u+%u, wheel %u+%u, %u buttons at %u\n", vid, pid,
+                   m->report_id, m->x.bit, m->x.size, m->y.bit, m->y.size, m->wheel.bit, m->wheel.size, m->buttons,
+                   m->buttons_bit);
+            mouse_connected = 1;
+            mouse_reports[instance] = 0;
+            mouse_daddr[instance] = dev_addr;
+        }
     }
 
     // the 0810:0001 dongle goes silent in boot protocol
@@ -585,13 +706,23 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
     }
 
     switch (itf_protocol) {
-        case HID_ITF_PROTOCOL_KEYBOARD:
+        case HID_ITF_PROTOCOL_KEYBOARD: {
+            uint8_t id = instance < CFG_TUH_HID ? kbd_report_id[instance] : 0;
+            if (id && tuh_hid_get_protocol(dev_addr, instance) == HID_PROTOCOL_REPORT) {
+                if (report[0] != id)
+                    break; /* the interface's other reports (media keys) */
+                report++;
+                len--;
+            }
+            if (len < sizeof(hid_keyboard_report_t))
+                break;
             process_kbd_report((hid_keyboard_report_t const *)report, &prev_kbd_report);
             prev_kbd_report = *(hid_keyboard_report_t const *)report;
             break;
+        }
 
         case HID_ITF_PROTOCOL_MOUSE:
-            process_mouse_report((hid_mouse_report_t const *)report);
+            process_mouse(dev_addr, instance, report, len);
             break;
 
         default:
@@ -652,9 +783,42 @@ void usbhid_init(void) {
     printf("USB HID Host initialized\n");
 }
 
+// A hung enumeration: TinyUSB gives a request to a new device (address 0)
+// no timeout, and a device that never answers it (a 2.4 GHz receiver that
+// re-announced itself on its hub port while still at its old address) held
+// the control pipe for good, the other devices' endpoints no longer polled:
+// the mouse dead until reboot. Seen from the controller (the EPX endpoint on
+// address 0, its buffer waiting) for more than 1.5 s: the host is restarted,
+// every device enumerated again.
+static void enum_watchdog(void) {
+#if !CFG_TUH_RPI_PIO_USB
+    uint32_t addr = usb_hw->dev_addr_ctrl & 0x7Fu;
+    uint32_t epx_buf = *(volatile uint32_t *)(USBCTRL_DPRAM_BASE + 0x80);
+    if (addr != 0 || !(epx_buf & USB_BUF_CTRL_AVAIL)) {
+        enum_stuck_since = 0;
+        return;
+    }
+    uint32_t now = time_us_32();
+    if (!enum_stuck_since) {
+        enum_stuck_since = now | 1;
+        return;
+    }
+    if (now - enum_stuck_since < 1500000u)
+        return;
+    enum_stuck_since = 0;
+    host_resets++;
+    printf("USB host: an enumeration hung (a device not answering at address 0): host restarted (%lu)\n",
+           (unsigned long)host_resets);
+    tuh_deinit(BOARD_TUH_RHPORT);
+    tuh_init(BOARD_TUH_RHPORT);
+#endif
+}
+
 void usbhid_task(void) {
     // Process USB events
+    usbhid_task_calls++;
     tuh_task();
+    enum_watchdog();
 }
 
 int usbhid_keyboard_connected(void) {
