@@ -4,6 +4,7 @@ Generated from [`boards/tw.yaml`](../../boards/tw.yaml) by `tools/gen_boards.py`
 
 - **MCU:** RP2350B, role single
 - **Covers:** UKTailwind Pico Computer 3
+- **Status:** unstable: does not run 504 MHz (378 at most) (cmake refuses it unless -DFRANK_ALLOW_UNSTABLE=ON)
 - **Flash:** 16M W25Q128JVSIQ
 - **PSRAM:** 8M on CS GPIO47
 - **Clocks:** CPU 378 MHz at 1.5 V, PSRAM ≤ 100 MHz, flash ≤ 66 MHz

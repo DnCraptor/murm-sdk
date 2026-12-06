@@ -2381,6 +2381,8 @@
    "UKTailwind/Pico-Computer-3 PicoComputer3.3Schematic-1.pdf (PicoUSBMotherboardV3.3)",
    "frank-idtech1 boards/frank_tw_rp2350b.h, src/board_config.h BOARD_TW"
   ],
+  "status": "unstable",
+  "status_note": "does not run 504 MHz (378 at most)",
   "usb": {
    "hub": true,
    "native": "host"

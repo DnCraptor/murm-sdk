@@ -6,6 +6,10 @@ name: UKTailwind Pico Computer 3
 covers: [UKTailwind Pico Computer 3]
 mcu: rp2350b
 role: single
+# unstable: it does not run 504 MHz, the clock the FRANK firmware is made for;
+# cmake refuses it unless -DFRANK_ALLOW_UNSTABLE=ON. The firmware builds no images for it.
+status: unstable
+status_note: does not run 504 MHz (378 at most)
 sources:
   - UKTailwind/Pico-Computer-3 PicoComputer3.3Schematic-1.pdf (PicoUSBMotherboardV3.3)
   - frank-idtech1 boards/frank_tw_rp2350b.h, src/board_config.h BOARD_TW

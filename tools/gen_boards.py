@@ -42,7 +42,7 @@ VREG = {1.10: "1_10", 1.15: "1_15", 1.20: "1_20", 1.25: "1_25", 1.30: "1_30",
 NOT_PINS = {"inst", "spi", "bytes", "cpu_mhz", "psram_mhz", "flash_mhz",
             "psram_rxdelay", "flash_rxdelay", "vreg"}
 # sections that are metadata, not hardware
-META = {"id", "name", "covers", "mcu", "role", "pair", "sources", "pio", "shared", "runtime"}
+META = {"id", "name", "covers", "mcu", "role", "pair", "sources", "pio", "shared", "runtime", "status", "status_note"}
 
 
 class BoardError(Exception):
@@ -312,6 +312,8 @@ def doc(b, owner, bases):
          f"Generated from [`boards/{b['id'].lower()}.yaml`](../../boards/{b['id'].lower()}.yaml) by `tools/gen_boards.py`. Do not edit.", "",
          f"- **MCU:** {b['mcu'].upper()}, role {b['role']}" + (f", pair `{b['pair']}`" if b.get("pair") else ""),
          f"- **Covers:** {', '.join(b.get('covers', []))}",
+         ] + ([f"- **Status:** {b['status']}" + (f": {b['status_note']}" if b.get("status_note") else "")
+               + " (cmake refuses it unless -DFRANK_ALLOW_UNSTABLE=ON)"] if b.get("status") else []) + [
          f"- **Flash:** {b.get('flash', {}).get('bytes', '?')} {b.get('flash', {}).get('part', '')}".rstrip(),
          f"- **PSRAM:** {b.get('psram', {}).get('bytes', '?')} on CS GPIO{b.get('psram', {}).get('cs', '?')}"
          + (f" (GPIO{b['psram']['cs_rp2350a']} with an RP2350A)" if "cs_rp2350a" in b.get("psram", {}) else ""),
