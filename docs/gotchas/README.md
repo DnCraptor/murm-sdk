@@ -22,6 +22,7 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 - [A C++ exception must not live in PSRAM](cxx-exception-psram.md)
 - [No allocation in an interrupt handler](heap-lock-interrupts.md)
 - [Run tuh_task from the main loop, bounded](usb-host-task-guard.md)
+- [A Logitech receiver drops off once at power-on: keep polling USB for 3 s](usb-receiver-reconnect-at-boot.md)
 - [Keep a few KB of SRAM heap free](sram-heap-margin.md)
 - [The same frame 10 s apart is a frozen board](frozen-frame.md)
 - [The capture stick's audio pitch is wrong](capture-audio-pitch.md)
