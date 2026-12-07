@@ -196,6 +196,9 @@ void DispHstxVgaTabSetup();
 
 // flag - HSTX VGA mode is active
 extern Bool DispHstxVgaRunning;
+extern void (* volatile DispHstxVgaLineHook)(int line);	// frank-sdk: the line interrupt's hook, before the scanline is rendered
+extern Bool DispHstxVgaFrameDither;	// frank-sdk: swap the palette halves every frame (the time dithering); False holds them still
+extern volatile u32 DispHstxVgaLate;	// frank-sdk: the line interrupts that came late (the FIFO found empty)
 
 // prepare videomode state descriptor before start HSTX VGA mode
 void DispHstxVgaPrepare(sDispHstxVModeState* v);

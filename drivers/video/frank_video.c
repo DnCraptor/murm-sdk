@@ -88,11 +88,16 @@ static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK
 #elif FRANK_VIDEO_OUT_VGA
 /* ================= VGA over HSTX: DispHSTX (Miroslav Nemecek), time-dithered ================= */
 /* DispHSTX renders each line on core 1 from a pattern that repeats every
- * VGA_RING rows (DISPHSTX_FORMAT_PAT_8_PAL): the ring below, which core 1
- * refills from the row callback between the interrupts, ahead of the scan
- * line. So row_fn here runs in that loop, not in an interrupt: it may read
- * PSRAM. clk_sys stays the firmware's; clk_hstx is 252 MHz (DispHSTX's
- * "fast" 640x480 timing) or 126 MHz from it, whichever divides. */
+ * VGA_RING rows (DISPHSTX_FORMAT_PAT_8_PAL): the ring below. Its line
+ * interrupt fills the row it is about to render (and the next) from the row
+ * callback, as the HDMI output does: refilled from the loop between the
+ * interrupts, the ring fell behind whenever core 1 was busy for more than
+ * a few lines (frank-carma's rasteriser: the bottom of the picture built of
+ * stale rows, the dial repeated, the digits smeared), as row_fn in the
+ * interrupt it never does. So row_fn runs in the interrupt, as on HDMI:
+ * keep it short (a pointer into SRAM; a PSRAM row costs a few microseconds
+ * of the 31.7 of a line). clk_sys stays the firmware's; clk_hstx is 252 MHz
+ * (DispHSTX's "fast" 640x480 timing) or 126 MHz from it, whichever divides. */
 #include "disphstx.h"
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
@@ -109,7 +114,17 @@ static void (*vsync_fn)(void);
 static void (*user_idle)(void);
 static volatile uint32_t frames;
 
+/* "~C video~": the frames, and the line interrupts DispHSTX served late
+ * (its HSTX FIFO had run empty: a broken line, a sink may lose its lock) */
+static void cmd_video(const char *args) {
+    (void)args;
+    printf("video: vga (hstx), frame %lu, line %d, late IRQs %lu\n", (unsigned long)frames, vmode.line,
+           (unsigned long)DispHstxVgaLate);
+}
+
 void frank_video_init(void) {
+    extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
+    frank_console_add("video", cmd_video, "the VGA counters: frames, late line IRQs");
     dma_channel_claim(DISPHSTX_DMA_DATA);   /* DispHSTX's fixed channels: no one else's */
     dma_channel_claim(DISPHSTX_DMA_CMD);
     const uint32_t sys = clock_get_hz(clk_sys);
@@ -133,12 +148,38 @@ void frank_video_set_palette(const uint8_t *rgb, int stride) {
 }
 void frank_video_set_dvi(bool dvi) { (void)dvi; }
 
-/* core 1, between DispHSTX's interrupts: the next rows into the ring; the
- * palette and the vsync callback once the picture's last line is out */
+/* core 1, in DispHSTX's line interrupt, before it renders VGA line `line`
+ * from the ring: that row and the one after it into their slots. At the
+ * first blank line the ring is emptied for the next frame. */
+static void __not_in_flash_func(vga_line)(int line) {
+    if (line >= 480) {
+        if (line == 480)
+            for (int i = 0; i < VGA_RING; i++) ring_row[i] = -1;
+        return;
+    }
+    const int row = line >> 1;
+    for (int k = 0; k < 2; k++) {
+        const int r = row + k;
+        if (r >= FRANK_VIDEO_H) break;
+        const int s = r % VGA_RING;
+        if (ring_row[s] == r) continue;
+        const uint8_t *src = row_fn ? row_fn((uint32_t)r) : NULL;
+        uint32_t *d = (uint32_t *)vga_ring[s];
+        if (src) {
+            const uint32_t *w = (const uint32_t *)src;
+            for (int i = 0; i < FRANK_VIDEO_W / 4; i++) d[i] = w[i];
+        } else {
+            for (int i = 0; i < FRANK_VIDEO_W / 4; i++) d[i] = 0;
+        }
+        ring_row[s] = r;
+    }
+}
+
+/* core 1, between DispHSTX's interrupts: the palette and the vsync
+ * callback once the picture's last line is out, and the firmware's idle */
 static void __not_in_flash_func(vga_idle)(void) {
     static int last_line = -1;
     const int line = vmode.line;                 /* the scan line being shown */
-    const int row = line < 480 ? line >> 1 : -1;
     if (line >= 480 && last_line < 480) {        /* the picture is out: vertical blank */
         frames++;
         if (pal_pending) {
@@ -153,23 +194,6 @@ static void __not_in_flash_func(vga_idle)(void) {
         if (vsync_fn) vsync_fn();
     }
     last_line = line;
-    /* rows row+1 .. row+VGA_RING-1, or the top of the next frame in the blank */
-    const int first = row >= 0 ? row + 1 : 0;
-    for (int k = 0; k < VGA_RING - 1; k++) {
-        const int r = first + k;
-        if (r >= FRANK_VIDEO_H) break;
-        const int s = r % VGA_RING;
-        if (ring_row[s] == r) continue;
-        const uint8_t *src = row_fn ? row_fn((uint32_t)r) : NULL;
-        uint32_t *d = (uint32_t *)vga_ring[s];
-        if (src) {
-            const uint32_t *w = (const uint32_t *)src;
-            for (int i = 0; i < FRANK_VIDEO_W / 4; i++) d[i] = w[i];
-        } else {
-            for (int i = 0; i < FRANK_VIDEO_W / 4; i++) d[i] = 0;
-        }
-        ring_row[s] = r;
-    }
     if (user_idle) user_idle();
 }
 static void vga_start(void (*idle)(void)) {
@@ -177,6 +201,12 @@ static void vga_start(void (*idle)(void)) {
     /* the scan-out's DMA first on the bus, as on HDMI (psx_video.c), not
      * behind the cores' PSRAM traffic */
     bus_ctrl_hw->priority = BUSCTRL_BUS_PRIORITY_DMA_W_BITS | BUSCTRL_BUS_PRIORITY_DMA_R_BITS;
+    /* no swap of the palette halves between frames: every row is two
+     * lines, one of each half, so the colour is as true without it, and the
+     * swap shimmered at 30 Hz (striped and "unstable" on a capture device,
+     * frank-carma) */
+    DispHstxVgaFrameDither = false;
+    DispHstxVgaLineHook = vga_line;
     DispHstxVgaIdle = vga_idle;
     DispHstxVgaRunHere(&vmode);   /* never returns */
 }

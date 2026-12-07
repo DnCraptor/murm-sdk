@@ -28,6 +28,7 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 - [Next master: SWD at 1 MHz, no resets](next-master-swd.md)
 - [Look at what is on the board before flashing it](shared-bench-board.md)
 - [Every firmware must recover from a hang with nobody at the board](hang-recovery.md)
+- [A launcher boots on the firmware's stack: keep the top of RAM clear](launcher-stack-top.md)
 - [HDMI, VGA and composite share GPIO12-19 on the M2 family](composite-vga-same-pins.md)
 - [Composite runs at 504 MHz only](composite-504-only.md)
 - [The capture stick needs ~15 s to lock on VGA](capture-vga-lock-time.md)

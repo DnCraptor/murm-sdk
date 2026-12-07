@@ -161,6 +161,22 @@ void DispHstxVgaTabSetup()
 // flag - HSTX VGA mode is active
 Bool DispHstxVgaRunning = False;
 
+// frank-sdk: the time dithering swaps the two palette halves between the
+// odd and even lines every frame (a 5-bit level from two 4-bit ones). False:
+// the halves stay with their lines, the picture holds still: for a doubled
+// picture (frank_video's 320x240) a row shows both halves anyway, and the
+// swap shimmered at 30 Hz, striped on a capture device (frank-carma).
+Bool DispHstxVgaFrameDither = True;
+
+// frank-sdk: called in the line interrupt with the scanline about to be
+// rendered, before the render reads its slot: the firmware puts the row in
+void (* volatile DispHstxVgaLineHook)(int line) = NULL;
+
+// frank-sdk: the line interrupts that came too late (the HSTX FIFO had run
+// empty before the next line's commands were started: a broken line, the
+// sink may lose its lock), for the "video" console command
+volatile u32 DispHstxVgaLate = 0;
+
 // IRQ handler
 void FASTCODE NOFLASH(DispHstxVgaIrqHandler)()
 {
@@ -169,6 +185,9 @@ void FASTCODE NOFLASH(DispHstxVgaIrqHandler)()
 
 	// pointer to videomode state descriptor
 	sDispHstxVModeState* v = pDispHstxVMode;
+
+	// frank-sdk: the FIFO still has the line's tail while the interrupt is on time
+	if (hstx_fifo_hw->stat & HSTX_FIFO_STAT_EMPTY_BITS) DispHstxVgaLate++;
 
 	// start next control buffer
 	DMA_SetReadTrig(DISPHSTX_DMA_CMD, v->bufnext);
@@ -205,6 +224,9 @@ void FASTCODE NOFLASH(DispHstxVgaIrqHandler)()
 	}
 	v->line = line;
 
+	// frank-sdk: the firmware's row for this scanline
+	if (DispHstxVgaLineHook) DispHstxVgaLineHook(line);
+
 	// active image
 	u32* bufnext;
 	int vactive = v->vtime.vactive;	// vertical active scanlines
@@ -230,7 +252,7 @@ void FASTCODE NOFLASH(DispHstxVgaIrqHandler)()
 					sDispHstxVSlot* slot = &strip->slot[slotinx];
 
 					// render line
-					if (slot->w > 0) slot->vcolor.render_vga(slot, line/slot->vdbl, bufnext + slot->data_inx, (DispHstxFrame ^ line) & 1);
+					if (slot->w > 0) slot->vcolor.render_vga(slot, line/slot->vdbl, bufnext + slot->data_inx, ((DispHstxVgaFrameDither ? DispHstxFrame : 0) ^ line) & 1);
 				}
 
 				// all done for current strip, break down the loop

@@ -5,7 +5,8 @@
  *    then __psram_heap_start__ for the PSRAM heap;
  *  - the main stack (core 0) is 32 KB, in its own region at
  *    the top of main RAM: the SDK's 4 KB in SCRATCH_Y overflowed into core 1's
- *    stack and killed HDMI (frank-blood);
+ *    stack and killed HDMI (frank-blood); less the last 256 bytes of RAM,
+ *    which the launchers keep clear of (gotchas/launcher-stack-top.md);
  *  - newlib's mem* (libc.a and libg.a) and the 64-bit divisions run from RAM:
  *    an IRQ that calls them from flash stalls whenever core 0 saturates XIP
  *    (frank-blood, frank-diablo);
@@ -41,9 +42,17 @@
 MEMORY
 {
     INCLUDE "pico_flash_region.ld"
-    /* frank-sdk: the main stack gets its own region at the top of main RAM */
+    /* frank-sdk: the main stack gets its own region at the top of main RAM.
+       Its last 256 bytes stay out of the stack: murmulator-os2 starts a
+       flashed firmware on the firmware's own initial stack pointer (the
+       first word of its sector 0, the top of this region) and keeps its
+       "start the firmware" word in the last 8 bytes of RAM (0x2007FFF8);
+       with the stack top at 0x20080000 its first pushes erased the word and
+       the firmware never started from MOS2 (frank-carma). frank-kickstart
+       puts its own stack pointer there and uses the watchdog's scratch
+       registers, so it needs nothing. */
     RAM(rwx) : ORIGIN =  0x20000000, LENGTH = 512k - 32k
-    STACK_RAM(rwx) : ORIGIN = 0x20078000, LENGTH = 32k
+    STACK_RAM(rwx) : ORIGIN = 0x20078000, LENGTH = 32k - 256
     PSRAM(rwx) : ORIGIN = 0x11000000, LENGTH = 8192k
     SCRATCH_X(rwx) : ORIGIN = 0x20080000, LENGTH = 4k
     SCRATCH_Y(rwx) : ORIGIN = 0x20081000, LENGTH = 4k
@@ -313,8 +322,8 @@ SECTIONS
     } > SCRATCH_X
     .stack_dummy (NOLOAD):
     {
-        /* frank-sdk: 32 KB main stack in STACK_RAM */
-        . = . + 32K;
+        /* frank-sdk: the main stack fills STACK_RAM (32 KB less MOS2's 256) */
+        . = . + LENGTH(STACK_RAM);
     } > STACK_RAM
 
     .flash_end : {

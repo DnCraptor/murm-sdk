@@ -80,6 +80,7 @@ void frank_heap_report(void) {
 }
 
 size_t frank_sram_free(void) { return sram_size - sram_used; }
+size_t frank_psram_free(void) { return psram_size - psram_used; }
 
 static void *sram_nl(size_t n) {
     if (!sram_msp) sram_init();

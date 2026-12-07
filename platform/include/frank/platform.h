@@ -119,6 +119,7 @@ void frank_heap_add_psram(size_t bytes);
 void *frank_psram_malloc(size_t n);
 void frank_heap_report(void);
 size_t frank_sram_free(void);
+size_t frank_psram_free(void);   /* the PSRAM heap's: 0 without PSRAM */
 
 /* ---- USB host task, bounded ---- */
 
