@@ -23,7 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [M1, M2, NA, NB, SL, SB, FZ, FN, Z0, PC, TW, AF, OL]
+        # not TW: unstable (boards/tw.yaml), cmake refuses it; its code still
+        # compiles in variants, with FRANK_ALLOW_UNSTABLE
+        board: [M1, M2, NA, NB, SL, SB, FZ, FN, Z0, PC, AF, OL]
         example: [hello, video, diag]
         exclude:
           - {board: SL, example: video}   # the slaves have no HDMI
@@ -55,6 +57,7 @@ jobs:
           - {board: GB, example: runtime, opts: ""}
           - {board: XT, example: runtime, opts: ""}
           - {board: NA, example: runtime, opts: "-DFRANK_RUNTIME_BOARD=ON"}
+          - {board: TW, example: video, opts: "-DFRANK_ALLOW_UNSTABLE=ON"}   # unstable: no images, the code still builds
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S examples/${{ matrix.example }} -B b --fresh -G Ninja -DFRANK_BOARD=${{ matrix.board }} ${{ matrix.opts }} -DPICO_SDK_PATH=$PICO_SDK_PATH
