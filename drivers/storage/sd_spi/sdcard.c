@@ -15,6 +15,7 @@
 
 #include "ff.h"
 #include "diskio.h"
+#include "usb_disk.h"
 
 
 /*--------------------------------------------------------------------------
@@ -391,6 +392,7 @@ DSTATUS disk_initialize (
 	uint32_t t;
 
 
+	if (drv == 1) return usb_disk_initialize();	/* drive 1: the USB stick (usb_msc.c) */
 	if (drv) return STA_NOINIT;			/* Supports only drive 0 */
 	init_spi();							/* Initialize SPI */
     sleep_ms(10);
@@ -447,6 +449,7 @@ DSTATUS disk_status (
 	BYTE drv		/* Physical drive number (0) */
 )
 {
+	if (drv == 1) return usb_disk_status();
 	if (drv) return STA_NOINIT;		/* Supports only drive 0 */
 
 	return Stat;	/* Return disk status */
@@ -470,6 +473,7 @@ DRESULT disk_read (
 	UINT count		/* Number of sectors to read (1..128) */
 )
 {
+	if (drv == 1) return usb_disk_read(buff, sector, count);	/* drive 1: the USB stick (usb_msc.c) */
 	if (drv || !count) return RES_PARERR;		/* Check parameter */
 	sd_frame_reads += count;
 	for (int attempt = 0; attempt < 5; attempt++) {
@@ -567,6 +571,7 @@ DRESULT disk_write (
 	UINT count			/* Number of sectors to write (1..128) */
 )
 {
+	if (drv == 1) return usb_disk_write(buff, sector, count);
 	if (drv || !count) return RES_PARERR;		/* Check parameter */
 	if (Stat & STA_NOINIT) return RES_NOTRDY;	/* Check drive status */
 	if (Stat & STA_PROTECT) return RES_WRPRT;	/* Check write protect */
@@ -613,6 +618,7 @@ DRESULT disk_ioctl (
 	DWORD *dp, st, ed, csize;
 
 
+	if (drv == 1) return usb_disk_ioctl(cmd, buff);
 	if (drv) return RES_PARERR;					/* Check parameter */
 	if (Stat & STA_NOINIT) return RES_NOTRDY;	/* Check if drive is ready */
 

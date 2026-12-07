@@ -67,6 +67,16 @@ uint32_t frank_boot_qmi_seen;   /* what the boot found (frank_clocks_report) */
  * and then on FRANK Next (a cold boot never). */
 static void __no_inline_not_in_flash_func(frank_xip_fresh)(void) {
     xip_cache_invalidate_all();
+    /* clk_sys off the PLL before the voltage drops: a reset that keeps the
+     * clocks (the debugger's SYSRESETREQ) left it at the last firmware's
+     * 378 MHz with 1.30 V, and 1.10 V at that speed fetched garbage from the
+     * flash (a launched firmware, reset: frank-dev faulted in its first steps).
+     * The SDK's clock setup moves it to the PLL again, from clk_ref as from
+     * a cold start. */
+    if (clocks_hw->clk[clk_sys].ctrl & CLOCKS_CLK_SYS_CTRL_SRC_BITS) {
+        hw_clear_bits(&clocks_hw->clk[clk_sys].ctrl, CLOCKS_CLK_SYS_CTRL_SRC_BITS);
+        while (!(clocks_hw->clk[clk_sys].selected & 1u)) __asm__ volatile("nop");
+    }
     if (vreg_get_voltage() != VREG_VOLTAGE_DEFAULT) {
         vreg_set_voltage(VREG_VOLTAGE_DEFAULT);
         for (volatile int i = 0; i < 20000; i++) __asm__ volatile("nop");   /* no timer yet */

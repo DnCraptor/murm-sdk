@@ -89,7 +89,11 @@ extern "C" {
 // Disable unused classes
 #define CFG_TUH_CDC 0
 #define CFG_TUH_VENDOR 0
+/* Mass storage: off unless the firmware takes FRANK_USB_MSC (a USB stick as
+ * FatFs volume 1, drivers/storage/usb_msc.c), which defines it 1 */
+#ifndef CFG_TUH_MSC
 #define CFG_TUH_MSC 0
+#endif
 
 //--------------------------------------------------------------------
 // HID BUFFER SIZE

@@ -4,6 +4,8 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 
 - [The console is the board's own USB CDC, not the probe's UART](console-is-usb-cdc.md)
 - [No DMA to or from PSRAM while video runs](dma-and-psram-during-video.md)
+- [Turning the HSTX off does not empty its FIFO](hstx-fifo-survives-disable.md)
+- [A reset can keep the clocks: lower the voltage only off the PLL](clk-sys-before-voltage.md)
 - [Tight core-0 PSRAM loops starve a PSRAM scan-out](psram-loops-starve-scanout.md)
 - [Every software reboot takes the PSRAM out of QPI mode first](reboot-psram-qpi.md)
 - [Flash read delay: at most what the board was tuned for](flash-rxdelay.md)

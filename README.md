@@ -60,7 +60,7 @@ cd mcp && python3 -m venv .venv && .venv/bin/pip install -e ".[test]"
 | `frank_platform` | `frank/platform.h` | clocks, PSRAM, heap, console, reboot, hang recovery (always linked) |
 | `frank_video` | `frank/video.h` | 320x240 8-bit on HDMI (HSTX/PIO), VGA or composite; HDMI audio |
 | `frank_audio` | `frank/audio.h` | I2S (+TLV320), PWM, HDMI: one ring |
-| `frank_storage` | `frank/storage.h` | microSD over SPI or SDIO, FatFs R0.15 |
+| `frank_storage` | `frank/storage.h`, `frank/launch.h` | microSD over SPI or SDIO, FatFs R0.15; a USB stick as volume `1:` (`FRANK_USB_MSC`); launching UF2 firmware from the card (`LAUNCHER_KB`) |
 | `frank_input` | `frank/input.h` | USB host (native or PIO-USB), PS/2, NES pads |
 | `frank_link` | `frank/link.h` | the Next's master-slave link |
 

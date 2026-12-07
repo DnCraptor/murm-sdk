@@ -99,6 +99,30 @@ void __attribute__((noreturn)) frank_reboot_clean(bool bootsel) {
 
 void __real_panic(const char *fmt, ...);
 
+__attribute__((weak)) bool frank_crash_screen(const frank_crash_t *c, int seconds_left) {
+    (void)c, (void)seconds_left;
+    return false;
+}
+
+/* the firmware's crash screen, counted down with the watchdog fed; then the
+ * restart, which is not a hang (no safe mode) */
+static void __attribute__((noreturn)) crash_end(const frank_crash_t *c, uint32_t plain_ms) {
+    if (frank_crash_screen(c, FRANK_CRASH_SCREEN_S)) {
+        for (int s = FRANK_CRASH_SCREEN_S; s > 0; s--) {
+            frank_crash_screen(c, s);
+            for (int i = 0; i < 20; i++) {
+                watchdog_update();
+                crumbs[3]++;            /* the stall watcher sees a live loop */
+                busy_wait_ms(50);
+            }
+        }
+    } else {
+        busy_wait_ms(plain_ms);
+    }
+    crumbs[0] = 0;
+    frank_reboot(false);
+}
+
 void __attribute__((noreturn)) __wrap_panic(const char *fmt, ...) {
     /* TinyUSB host asserts during a flaky enumeration are not worth a reboot:
      * park this core, the other keeps running */
@@ -111,15 +135,21 @@ void __attribute__((noreturn)) __wrap_panic(const char *fmt, ...) {
     crash_info[2] = (uint32_t)(uintptr_t)fmt;
     crash_info[3] = get_core_num();
     printf("\n*** PANIC on core %u ***\n", (unsigned)crash_info[3]);
+    static char msg[96];
+    msg[0] = 0;
     if (fmt) {
         va_list args;
         va_start(args, fmt);
-        vprintf(fmt, args);
+        vsnprintf(msg, sizeof msg, fmt, args);
         va_end(args);
-        printf("\n");
+        printf("%s\n", msg);
     }
-    busy_wait_ms(100);
-    frank_reboot(false);
+    frank_crash_t c;
+    memset(&c, 0, sizeof c);
+    c.core = crash_info[3];
+    c.lr = crash_info[1];
+    c.message = msg;
+    crash_end(&c, 100);
 }
 
 void __attribute__((used)) frank_hardfault_c(uint32_t *frame) {
@@ -135,8 +165,17 @@ void __attribute__((used)) frank_hardfault_c(uint32_t *frame) {
     printf("\n*** HARDFAULT core %u PC=0x%08x LR=0x%08x CFSR=0x%08x BFAR=0x%08x ***\n",
            (unsigned)crash_info[8], (unsigned)crash_info[1], (unsigned)crash_info[2],
            (unsigned)crash_info[5], (unsigned)crash_info[7]);
-    busy_wait_ms(500);
-    frank_reboot(false);
+    frank_crash_t c;
+    memset(&c, 0, sizeof c);
+    c.fault = true;
+    c.core = crash_info[8];
+    c.pc = frame[6], c.lr = frame[5], c.xpsr = frame[7];
+    c.sp = (uint32_t)(uintptr_t)(frame + 8);
+    for (int i = 0; i < 4; i++) c.r[i] = frame[i];
+    c.r12 = frame[4];
+    c.cfsr = crash_info[5], c.hfsr = crash_info[6], c.bfar = crash_info[7];
+    c.mmfar = *(volatile uint32_t *)0xE000ED34;
+    crash_end(&c, 500);
 }
 
 void __attribute__((naked, used)) isr_hardfault(void) {

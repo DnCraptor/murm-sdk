@@ -71,5 +71,6 @@ FRESULT frank_sd_mount(void) {
     }
     printf("SD (%s): mount %s (%d)\n", frank_sd_driver(), fr == FR_OK ? "ok" : "FAILED", fr);
     frank_console_add("sd", cmd_sd, "the card: size, free space, the root directory; 'sd bench' (SDIO)");
+    frank_usb_disk_init();      /* the "usb" command, where a stick can be (FRANK_USB_MSC) */
     return fr;
 }

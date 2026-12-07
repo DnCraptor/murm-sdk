@@ -205,6 +205,7 @@ bool frank_input_mouse(int *dx, int *dy, int *wheel, uint8_t *buttons) {
 uint32_t frank_input_pad(int n) { (void)n; return 0; }
 void frank_input_pad_axes(int n, int8_t axes[4]) { (void)n; for (int i = 0; i < 4; i++) axes[i] = 0; }
 bool frank_input_pad_connected(void) { return false; }
+int frank_input_keyboard(void) { return FRANK_KBD_USB; }   /* the computer's */
 uint32_t frank_input_pad_usb(void) { return 0; }
 uint32_t frank_input_pad_nes(int n) { (void)n; return 0; }
 void frank_input_report(void) { printf("input: SDL; last %u keys queued\n", kw); }
@@ -226,9 +227,36 @@ FRESULT frank_sd_mount(void) {
     static FATFS fs;
     printf("SD (host): %s/\n", host_sd_root);
     frank_console_add("sd", cmd_sd, "the host directory standing in for the card");
+    frank_usb_disk_init();
     return f_mount(&fs, "", 1);
 }
 const char *frank_sd_driver(void) { return "host"; }
+/* no launcher on the desktop */
+#include "frank/launch.h"
+bool frank_launch_available(void) { return false; }
+bool frank_launch_installed(void) { return false; }
+frank_uf2_status_t frank_uf2_check(const char *path, frank_uf2_info_t *info) {
+    (void)path;
+    if (info) memset(info, 0, sizeof *info), info->status = FRANK_UF2_NO_LAUNCHER;
+    return FRANK_UF2_NO_LAUNCHER;
+}
+const char *frank_uf2_status_text(frank_uf2_status_t s) { return s == FRANK_UF2_OK ? "OK" : "the desktop build cannot launch firmware"; }
+bool frank_uf2_flash(const char *path, void (*progress)(uint32_t, uint32_t, uint32_t, void *), void *ctx) {
+    (void)path, (void)progress, (void)ctx;
+    return false;
+}
+bool frank_uf2_is_installed(const char *path) {
+    (void)path;
+    return false;
+}
+void frank_launch_boot(void) { frank_reboot_clean(false); }
+/* no USB stick on the desktop: drive 1 is never there */
+void frank_usb_disk_init(void) {}
+int frank_usb_disk_poll(void) { return 0; }
+void frank_usb_disk_eject(void) {}
+bool frank_usb_disk_mounted(void) { return false; }
+bool frank_usb_disk_present(void) { return false; }
+uint32_t frank_usb_disk_sectors(void) { return 0; }
 
 /* ================= the main thread: SDL ================= */
 

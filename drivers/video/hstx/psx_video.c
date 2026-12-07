@@ -21,6 +21,7 @@
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
+#include "hardware/resets.h"
 #include "hardware/structs/bus_ctrl.h"
 #include "hardware/structs/clocks.h"
 #include "hardware/structs/hstx_ctrl.h"
@@ -251,11 +252,23 @@ static void __scratch_x("") hstx_resync(void)
     dma_channel_abort(DMACH_PING);
     dma_channel_abort(DMACH_PONG);
 
-    // 2. Disable HSTX (resets shift register, clock generator, and flushes FIFO)
+    // 2. Disable HSTX, and reset the block: turning it off does NOT empty its
+    // FIFO. Words of the line the abort cut short stay there, and the HSTX
+    // reads them as commands when it starts again: lines of any length, a
+    // frame too short, another resync, the same again (frank-dev: HDMI lost
+    // for good after leaving a PSRAM graphics mode). The registers are kept.
     hstx_ctrl_hw->csr &= ~HSTX_CTRL_CSR_EN_BITS;
-
-    // Small delay to ensure HSTX fully stops
-    __asm volatile("nop\nnop\nnop\nnop");
+    {
+        uint32_t bits[8];
+        for (int i = 0; i < 8; i++) bits[i] = hstx_ctrl_hw->bit[i];
+        const uint32_t csr = hstx_ctrl_hw->csr, es = hstx_ctrl_hw->expand_shift, et = hstx_ctrl_hw->expand_tmds;
+        reset_block_mask(RESETS_RESET_HSTX_BITS);
+        unreset_block_mask_wait_blocking(RESETS_RESET_HSTX_BITS);
+        for (int i = 0; i < 8; i++) hstx_ctrl_hw->bit[i] = bits[i];
+        hstx_ctrl_hw->expand_shift = es;
+        hstx_ctrl_hw->expand_tmds = et;
+        hstx_ctrl_hw->csr = csr;
+    }
 
     // 3. Reset state to start of frame (two blank lines are queued below)
     v_scanline = 2;

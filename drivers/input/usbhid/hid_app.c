@@ -140,6 +140,13 @@ static void process_kbd_report(hid_keyboard_report_t const *report, hid_keyboard
     if (pressed_mods & (KEYBOARD_MODIFIER_LEFTALT | KEYBOARD_MODIFIER_RIGHTALT)) {
         queue_key_action(0xE2, 1); // ALT pressed
     }
+    /* the Windows key (GUI): firmware hotkeys such as Win+F12 need to see it held */
+    if (released_mods & (KEYBOARD_MODIFIER_LEFTGUI | KEYBOARD_MODIFIER_RIGHTGUI)) {
+        queue_key_action(0xE3, 0);
+    }
+    if (pressed_mods & (KEYBOARD_MODIFIER_LEFTGUI | KEYBOARD_MODIFIER_RIGHTGUI)) {
+        queue_key_action(0xE3, 1);
+    }
 
     // Check for released keys
     for (int i = 0; i < 6; i++) {

@@ -144,12 +144,17 @@ void frank_input_init(void) {
     );
 }
 
+#ifdef FRANK_HAS_PS2
+static bool ps2_kbd_seen;
+#endif
+
 void frank_input_poll(void) {
 #if FRANK_USB_HOST
     frank_usb_poll(usbhid_task);
 #endif
 #ifdef FRANK_HAS_PS2
     for (int b; (b = ps2_kbd_get_byte()) >= 0;) {
+        ps2_kbd_seen = true;
         uint8_t hid;
         bool down;
         if (!ps2_set2_decode((uint8_t)b, &hid, &down)) continue;
@@ -286,6 +291,16 @@ bool frank_input_pad_connected(void) {
 #else
     return false;
 #endif
+}
+
+int frank_input_keyboard(void) {
+#if FRANK_USB_HOST
+    if (usbhid_keyboard_connected()) return FRANK_KBD_USB;
+#endif
+#ifdef FRANK_HAS_PS2
+    if (ps2_kbd_seen) return FRANK_KBD_PS2;
+#endif
+    return FRANK_KBD_NONE;
 }
 
 void frank_input_report(void) {

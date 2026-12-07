@@ -71,6 +71,12 @@ uint32_t frank_input_pad(int n);
 void frank_input_pad_axes(int n, int8_t axes[4]);
 /* A USB gamepad is connected (a NES port cannot tell). */
 bool frank_input_pad_connected(void);
+/* The keyboard as far as it is known: FRANK_KBD_USB while a USB keyboard is
+ * enumerated, FRANK_KBD_PS2 once the PS/2 keyboard sent anything (its 0xAA at
+ * power-on, or a key; the driver only listens, so an idle PS/2 keyboard
+ * plugged in after power-on is not seen until a key), else FRANK_KBD_NONE. */
+enum { FRANK_KBD_NONE, FRANK_KBD_USB, FRANK_KBD_PS2 };
+int frank_input_keyboard(void);
 /* The same buttons by source, for firmware that maps them differently: USB
  * pads only, or NES/SNES port n only (B = SOUTH, A = EAST, Y = WEST, X = NORTH). */
 uint32_t frank_input_pad_usb(void);

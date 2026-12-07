@@ -232,13 +232,17 @@ endfunction()
 #   STACK_KB n   a main stack of n KB instead of 32 (a power of two, 4..64), for
 #                a firmware that needs the SRAM and has measured its stack
 #                (frank-test: 8 KB, where it ran on 4);
+#   LAUNCHER_KB n  a launcher (frank/launch.h): the firmware runs from the top n KB
+#                of a 16 MB flash, its sector 0 at 0x10000000, the 4 KB below it
+#                (ZERO_BLOCK) for a launched firmware's own sector 0 and all the
+#                rest of the flash for that firmware (frank-kickstart's layout);
 #   BSS_OVERLAY  the .bss of these OBJECT libraries shares one SRAM region (an
 #                OVERLAY): for firmware that runs one of them at a time and
 #                never touches the others' data (frank-idtech1: Doom, Heretic,
 #                Hexen, Strife). crt0 zeroes the whole of it at boot.
 # frank_firmware() sets the plain script; call this after it.
 function(frank_linker_script target)
-    cmake_parse_arguments(LS "" "STACK_KB" "BSS_OVERLAY" ${ARGN})
+    cmake_parse_arguments(LS "" "STACK_KB;LAUNCHER_KB" "BSS_OVERLAY" ${ARGN})
     if(NOT LS_STACK_KB)
         set(LS_STACK_KB 32)
     endif()
@@ -302,6 +306,46 @@ ${_ov}    } > RAM
 ")
         string(REPLACE "${_bss_in}" "${_bss_out}" _ld "${_ld}")
     endif()
+    if(LS_LAUNCHER_KB)
+        # the image's header (vectors, binary info, IMAGE_DEF) in sector 0, the
+        # rest at the top of the flash; a zeroed ZERO_BLOCK below it, so that
+        # writing this firmware forgets any launched one
+        set(_regions "BOOT2(rx) : ORIGIN = 0x10000000, LENGTH = 4k
+    ERASE(rx) : ORIGIN = 0x10000000 + 16M - ${LS_LAUNCHER_KB}k - 4k, LENGTH = 4k
+    FLASH(rx) : ORIGIN = 0x10000000 + 16M - ${LS_LAUNCHER_KB}k, LENGTH = ${LS_LAUNCHER_KB}k")
+        string(REPLACE "INCLUDE \"pico_flash_region.ld\"" "${_regions}" _ld "${_ld}")
+        set(_hdr_in "    .text : {
+        __logical_binary_start = .;
+        KEEP (*(.vectors))
+        KEEP (*(.binary_info_header))
+        __binary_info_header_end = .;
+        KEEP (*(.embedded_block))
+        __embedded_block_end = .;
+        KEEP (*(.reset))")
+        set(_hdr_out "    /* frank-sdk LAUNCHER_KB: the header in sector 0, ZERO_BLOCK, then the code */
+    .xip_hdr : {
+        __logical_binary_start = .;
+        KEEP (*(.vectors))
+        KEEP (*(.binary_info_header))
+        __binary_info_header_end = .;
+        KEEP (*(.embedded_block))
+        __embedded_block_end = .;
+        . = ALIGN(4);
+    } > BOOT2
+
+    .erase : {
+        KEEP (*(.frank_zero_block))
+    } > ERASE
+
+    .text : {
+        KEEP (*(.reset))")
+        string(FIND "${_ld}" "${_hdr_in}" _at)
+        if(_at LESS 0)
+            message(FATAL_ERROR "frank_linker_script: LAUNCHER_KB no longer matches ld/memmap_frank.ld's .text")
+        endif()
+        string(REPLACE "${_hdr_in}" "${_hdr_out}" _ld "${_ld}")
+        target_compile_definitions(${target} PRIVATE FRANK_LAUNCHER_KB=${LS_LAUNCHER_KB})
+    endif()
     set(_out ${CMAKE_CURRENT_BINARY_DIR}/${target}_memmap_frank.ld)
     file(WRITE ${_out} "${_ld}")
     pico_set_linker_script(${target} ${_out})
@@ -331,13 +375,24 @@ target_sources(frank_storage INTERFACE
     ${FRANK_SDK_DIR}/drivers/storage/fatfs/ffsystem.c
     ${FRANK_SDK_DIR}/drivers/storage/fatfs/ffunicode.c
     ${FRANK_SDK_DIR}/drivers/storage/sd_spi/pio_spi.c
+    ${FRANK_SDK_DIR}/drivers/storage/usb_msc.c
+    ${FRANK_SDK_DIR}/drivers/storage/frank_launch.c
 )
 target_include_directories(frank_storage INTERFACE
     ${FRANK_SDK_DIR}/drivers/storage/include
     ${FRANK_SDK_DIR}/drivers/storage/fatfs
     ${FRANK_SDK_DIR}/drivers/storage/sd_spi
+    ${FRANK_SDK_DIR}/drivers/storage
 )
 pico_generate_pio_header(frank_storage ${FRANK_SDK_DIR}/drivers/storage/sd_spi/spi.pio)
+# FRANK_USB_MSC=ON: a USB stick on the host port as FatFs volume 1 ("1:",
+# frank/storage.h frank_usb_disk_*); TinyUSB's MSC host class goes in. Needs
+# a USB host: without one the stick is simply never there.
+option(FRANK_USB_MSC "A USB stick on the USB host port as FatFs volume 1" OFF)
+if(FRANK_USB_MSC AND NOT FRANK_USB_HOST STREQUAL "none")
+    target_compile_definitions(frank_storage INTERFACE FRANK_USB_MSC=1 CFG_TUH_MSC=1)
+    message(STATUS "frank-sdk: USB mass storage as drive 1:")
+endif()
 # FRANK_SD_SPI_ONLY=ON: an SDIO board's card over SPI alone, on its SDIO pins
 # (CLK, CMD as MOSI, DAT0 as MISO, DAT3 as CS: boards/*.yaml sd_spi_fallback),
 # PIO SPI, as frank-test runs FRANK Next's: no SDIO driver, its SRAM saved
@@ -360,7 +415,8 @@ elseif(FRANK_BOARD_SD_MODE STREQUAL "sdio")
 elseif(FRANK_BOARD_SD_MODE STREQUAL "spi")
     target_sources(frank_storage INTERFACE ${FRANK_SDK_DIR}/drivers/storage/sd_spi/sdcard.c)
 endif()
-target_link_libraries(frank_storage INTERFACE frank_platform hardware_spi hardware_pio hardware_dma hardware_gpio)
+target_link_libraries(frank_storage INTERFACE frank_platform hardware_spi hardware_pio hardware_dma hardware_gpio
+    hardware_flash hardware_xip_cache)
 
 # ---- audio: I2S (+ TLV320), PWM or HDMI (frank/audio.h) ----
 add_library(frank_audio INTERFACE)

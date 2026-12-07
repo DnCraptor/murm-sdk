@@ -21,6 +21,7 @@
 
 #include "ff.h"
 #include "diskio.h"
+#include "usb_disk.h"
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "hardware/clocks.h"
@@ -451,6 +452,8 @@ static bool use_spi;
 
 DSTATUS disk_initialize(BYTE drv)
 {
+	if (drv == 1)			/* drive 1: the USB stick (usb_msc.c) */
+		return usb_disk_initialize();
 	if (drv)
 		return STA_NOINIT;
 #if SCACHE_N
@@ -488,6 +491,8 @@ void sd_clock_changed(void)
 
 DSTATUS disk_status(BYTE drv)
 {
+	if (drv == 1)
+		return usb_disk_status();
 	SPI_OR(disk_status(drv));
 	return drv ? STA_NOINIT : Stat;
 }
@@ -557,6 +562,8 @@ have:
 
 DRESULT disk_read(BYTE drv, BYTE *buff, LBA_t sector, UINT count)
 {
+	if (drv == 1)
+		return usb_disk_read(buff, sector, count);
 	SPI_OR(disk_read(drv, buff, sector, count));
 	if (drv || !count)
 		return RES_PARERR;
@@ -589,6 +596,8 @@ DRESULT disk_read(BYTE drv, BYTE *buff, LBA_t sector, UINT count)
 
 DRESULT disk_write(BYTE drv, const BYTE *buff, LBA_t sector, UINT count)
 {
+	if (drv == 1)
+		return usb_disk_write(buff, sector, count);
 	SPI_OR(disk_write(drv, buff, sector, count));
 	if (drv || !count)
 		return RES_PARERR;
@@ -614,6 +623,8 @@ DRESULT disk_write(BYTE drv, const BYTE *buff, LBA_t sector, UINT count)
 
 DRESULT disk_ioctl(BYTE drv, BYTE cmd, void *buff)
 {
+	if (drv == 1)
+		return usb_disk_ioctl(cmd, buff);
 	SPI_OR(disk_ioctl(drv, cmd, buff));
 	if (drv)
 		return RES_PARERR;

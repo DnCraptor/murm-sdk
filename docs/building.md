@@ -34,6 +34,8 @@ frank_firmware(myfw)                          # the platform, linker script, con
 | `FRANK_CONSOLE` | `usb` (CDC on the native port), `uart`, `none` | the board's |
 | `FRANK_RUNTIME_BOARD` | `ON`, `OFF` | `ON` for GA, GB, XT |
 | `FRANK_USB_HOST` | `native`, `pio`, `none` | PIO-USB where the board has it and the console is USB; the native port with a UART console; else none |
+| `frank_linker_script(t LAUNCHER_KB n)` | in CMake, after `frank_firmware` | not a launcher: with it the firmware runs from the top n KB of a 16 MB flash and can write and start UF2 firmware below it (`frank/launch.h`, frank-kickstart's scheme) |
+| `FRANK_USB_MSC` | `ON`, `OFF` | `OFF`: with `ON` (and a USB host) a USB stick on the host port is FatFs volume `1:` (`frank_usb_disk_*`, `frank/storage.h`) |
 | `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (504 MHz only: [why](gotchas/composite-504-only.md)) | `hdmi` |
 | `FRANK_VGA_BACKEND` | `hstx` (DispHSTX, GPIO12-19), `pio` (any pins) | `hstx` where the ladder is on GPIO12-19, else `pio` |
 | `FRANK_HDMI_BACKEND` | `hstx`, `pio`, `murm` (plain DVI over PIO, murm386's: for older DVI monitors; no HDMI sound, 320x240 only, clk_sys 252, 378 or 504 MHz) | the board's (PIO is the only one off GPIO12-19) |

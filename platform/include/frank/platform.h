@@ -89,6 +89,27 @@ void frank_crumb(uint32_t stage, uint32_t arg);
 /* Once per main-loop pass: the stall watcher counts these. */
 void frank_crumb_tick(void);
 
+/* ---- crash screen ----
+ * A HardFault or a panic is recorded (bootinfo shows it after the restart)
+ * and the board restarts. A crash is not a hang: no safe mode after it (a
+ * crash at every boot still ends in BOOTSEL through the boot guard).
+ * A firmware that can show the crash defines frank_crash_screen(): it is
+ * called from the fault handler or the panic, with interrupts as they were,
+ * first with seconds_left == FRANK_CRASH_SCREEN_S. Returning true keeps the
+ * board there, the watchdog fed, calling it again once a second with the
+ * seconds left (a countdown), then restarts. Draw with nothing that can block
+ * or allocate. The default shows nothing and returns false. */
+#define FRANK_CRASH_SCREEN_S 10
+typedef struct {
+    bool fault;                 /* a HardFault; else a panic */
+    unsigned core;
+    uint32_t pc, lr, sp, xpsr;  /* the stacked frame (a panic: lr = the caller, the rest 0) */
+    uint32_t r[4], r12;
+    uint32_t cfsr, hfsr, bfar, mmfar;
+    const char *message;        /* a panic's, formatted; NULL for a fault */
+} frank_crash_t;
+bool frank_crash_screen(const frank_crash_t *c, int seconds_left);
+
 /* ---- core 1 ---- */
 
 /* Core 1 on a stack in main RAM (FRANK_CORE1_STACK, 16 KB): SCRATCH_X is left
