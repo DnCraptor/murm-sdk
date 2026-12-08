@@ -164,6 +164,14 @@ bool frank_clocks_init(void) {
     return frank_clocks_apply(FRANK_CPU_MHZ, FRANK_VREG, FRANK_FLASH_MHZ, FRANK_FLASH_RXDELAY);
 }
 
+/* the core's voltage, the 1.30 V ceiling off only for one above it, then a settle */
+static void set_voltage(unsigned vreg) {
+    if (vreg > VREG_VOLTAGE_1_30) vreg_disable_voltage_limit();
+    vreg_set_voltage((enum vreg_voltage)vreg);
+    if (vreg <= VREG_VOLTAGE_1_30) vreg_limit_on();
+    busy_wait_ms(10);
+}
+
 bool frank_clocks_apply(unsigned cpu_mhz, unsigned vreg, unsigned flash_mhz, int flash_rxdelay) {
     static bool first = true;
     if (first) {   /* the boot ROM's / boot2's flash timing, the base for the rules */
@@ -184,11 +192,11 @@ bool frank_clocks_apply(unsigned cpu_mhz, unsigned vreg, unsigned flash_mhz, int
             boot_m0_timing = qmi_hw->m[0].timing;
     }
 
-    /* the ceiling off only for a voltage above it, and on again otherwise */
-    if (vreg > VREG_VOLTAGE_1_30) vreg_disable_voltage_limit();
-    vreg_set_voltage((enum vreg_voltage)vreg);
-    if (vreg <= VREG_VOLTAGE_1_30) vreg_limit_on();
-    busy_wait_ms(10);
+    /* the voltage before a faster clock, but after a slower one: lowered
+     * first, the core would run the old fast clock on the new low voltage
+     * (504 MHz at 1.10 V: a hang moving a player from 504 to 252 MHz) */
+    const bool slower = (uint64_t)cpu_mhz * 1000000u < clock_get_hz(clk_sys);
+    if (!slower) set_voltage(vreg);
 
     /* set_sys_clock_khz runs clk_sys from the USB PLL (48 MHz) while it sets the
      * system PLL up: in between, a flash timing right for both 48 and 504 MHz
@@ -200,6 +208,7 @@ bool frank_clocks_apply(unsigned cpu_mhz, unsigned vreg, unsigned flash_mhz, int
     if (!ok) set_sys_clock_khz(252u * 1000u, true);
     const uint32_t sys_hz = clock_get_hz(clk_sys);
     frank_flash_set_timing(sys_hz, flash_mhz, flash_rxdelay);
+    if (slower) set_voltage(vreg);
 
     /* clk_peri from clk_sys, at most 150 MHz: 126 MHz from 252/378/504, so the
      * SD card's SPI is not stuck at the USB PLL's 48 MHz / 2 */

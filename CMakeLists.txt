@@ -233,7 +233,8 @@ endfunction()
 #                a firmware that needs the SRAM and has measured its stack
 #                (frank-test: 8 KB, where it ran on 4);
 #   LAUNCHER_KB n  a launcher (frank/launch.h): the firmware runs from the top n KB
-#                of a 16 MB flash, its sector 0 at 0x10000000, the 4 KB below it
+#                of the board's flash (PICO_FLASH_SIZE_BYTES: 16 MB, 4 MB on M1),
+#                its sector 0 at 0x10000000, the 4 KB below it
 #                (ZERO_BLOCK) for a launched firmware's own sector 0 and all the
 #                rest of the flash for that firmware (frank-kickstart's layout);
 #   BSS_OVERLAY  the .bss of these OBJECT libraries shares one SRAM region (an
@@ -310,9 +311,13 @@ ${_ov}    } > RAM
         # the image's header (vectors, binary info, IMAGE_DEF) in sector 0, the
         # rest at the top of the flash; a zeroed ZERO_BLOCK below it, so that
         # writing this firmware forgets any launched one
+        set(_flash "16M")
+        if(PICO_FLASH_SIZE_BYTES)
+            set(_flash "${PICO_FLASH_SIZE_BYTES}")
+        endif()
         set(_regions "BOOT2(rx) : ORIGIN = 0x10000000, LENGTH = 4k
-    ERASE(rx) : ORIGIN = 0x10000000 + 16M - ${LS_LAUNCHER_KB}k - 4k, LENGTH = 4k
-    FLASH(rx) : ORIGIN = 0x10000000 + 16M - ${LS_LAUNCHER_KB}k, LENGTH = ${LS_LAUNCHER_KB}k")
+    ERASE(rx) : ORIGIN = 0x10000000 + ${_flash} - ${LS_LAUNCHER_KB}k - 4k, LENGTH = 4k
+    FLASH(rx) : ORIGIN = 0x10000000 + ${_flash} - ${LS_LAUNCHER_KB}k, LENGTH = ${LS_LAUNCHER_KB}k")
         string(REPLACE "INCLUDE \"pico_flash_region.ld\"" "${_regions}" _ld "${_ld}")
         set(_hdr_in "    .text : {
         __logical_binary_start = .;

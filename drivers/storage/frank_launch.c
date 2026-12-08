@@ -28,7 +28,11 @@
 #include "hardware/xip_cache.h"
 #include "pico/runtime_init.h"
 
+#ifdef PICO_FLASH_SIZE_BYTES
+#define FLASH_TOTAL       ((uint32_t)(PICO_FLASH_SIZE_BYTES))   /* the board's (4 MB on M1) */
+#else
 #define FLASH_TOTAL       (16u << 20)
+#endif
 #define LAUNCHER_OFFSET   (FLASH_TOTAL - (uint32_t)FRANK_LAUNCHER_KB * 1024u)
 #define ZERO_BLOCK_OFFSET (LAUNCHER_OFFSET - 4096u)
 #define ZERO_BLOCK        ((const uint32_t *)(XIP_BASE + ZERO_BLOCK_OFFSET))
