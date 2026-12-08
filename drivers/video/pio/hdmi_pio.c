@@ -319,7 +319,19 @@ static void __not_in_flash_func(set_pairs)(void) {
     }
 }
 
-void hdmi_pio_set_hires(bool on) { hires = on; }
+/* before the start: at once; once the output runs, at the next vblank, with
+ * the palette table remade for the mode (pairs of the first 16, or all 256)
+ * from what was loaded last: a text screen and a 320x240 game in one run */
+static volatile bool running;
+static volatile int hires_want = -1;
+void hdmi_pio_set_hires(bool on) {
+    if (!running) {
+        hires = on;
+        return;
+    }
+    hires_want = on;
+    while (hires_want >= 0) tight_loop_contents();   /* (a frame at most) */
+}
 
 /* 640 8-bit pixels to 320 indices of pairs (the first 16 colours) */
 static void __not_in_flash_func(convert_row_hires)(uint16_t *dst, const uint8_t *src) {
@@ -419,6 +431,11 @@ static void __not_in_flash_func(dma_irq)(void) {
     uint32_t after = next + 1 == TOTAL_LINES ? 0 : next + 1;
     if (line == ACTIVE_LINES + 1) {
         psxv_frame_count++;
+        if (hires_want >= 0) { /* a mode change (hdmi_pio_set_hires): its palette table with it */
+            hires = hires_want;
+            hires_want = -1;
+            stage_pending = 1;
+        }
         if (stage_pending) { /* the palette staged by core 0 */
             if (hires)
                 set_pairs();
@@ -488,6 +505,7 @@ static void make_tables(void) {
 
     make_balanced();
     for (int i = 0; i < 16; i++) stage_hi[i] = ser3(bal_sym[0], bal_sym[0], bal_sym[0]);
+    for (int i = 0; i < 256; i++) stage[i] = ser3(tmds_table[0], tmds_table[0], tmds_table[0]);   /* (black: a switch to 320x240 before any palette) */
     if (hires)
         set_pairs();
     else
@@ -644,4 +662,5 @@ void psxv_start(void) {
     pio_sm_set_enabled(PIO_VIDEO, SM_VIDEO, true);
     dma_channel_start(DMA_CONV_CTRL);
     dma_channel_start(DMA_CTRL);
+    running = true;
 }

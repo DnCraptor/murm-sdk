@@ -17,6 +17,9 @@
  * Each source pixel is two output pixels, and its 16-bit palette entry gives
  * them two neighbouring levels of the 2-bit ladder (the original's dither):
  * smoother than 64 colours.
+ * frank-sdk, the hi-res mode (vga_pio_set_hires): 640x480, a source pixel per
+ * output pixel, rows 0..479 of 640 bytes, each the nearest of the 64 colours
+ * (no pair to dither with); switched at any time, from the next line on.
  *
  * Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
  * SPDX-License-Identifier: GPL-2.0-or-later (after vga-nextgen, GPL-2.0)
@@ -30,6 +33,8 @@
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
 #include "hardware/pio.h"
+#include "hardware/structs/bus_ctrl.h"
+#include "hardware/timer.h"
 #include "pico/stdlib.h"
 
 #define LINE_BYTES   800   /* 640 visible + 16 front porch + 96 sync + 48 back porch */
@@ -45,12 +50,15 @@
 static uint32_t lines[4][LINE_BYTES / 4];   /* blank, vsync, picture A, picture B */
 static uint32_t *line_ptr[4];               /* what the control channel reads */
 static uint16_t palette[256], palette_next[256];
+static uint8_t palette8[256], palette8_next[256];   /* the hi-res mode's: one level a channel */
+static volatile bool hires;
 static volatile bool palette_pending;
 
 static PIO pio;
 static int sm = -1, dma_data = -1, dma_ctrl = -1;
 static uint32_t screen_line;
 volatile uint32_t vga_pio_frame_count;
+volatile uint32_t vga_pio_stalls, vga_pio_irq_max_us;   /* the FIFO run dry (a line late); the longest interrupt */
 
 static vga_pio_row_fn row_fn;
 static void (*vsync_fn)(void);
@@ -74,34 +82,73 @@ static uint16_t entry(uint8_t r8, uint8_t g8, uint8_t b8) {
     return (uint16_t)(((hi << 8 | lo) & 0x3F3F) | (SYNC_IDLE << 8 | SYNC_IDLE));
 }
 
+/* 8-bit RGB to the nearest ladder level of each channel */
+static uint8_t entry8(uint8_t r8, uint8_t g8, uint8_t b8) {
+    return (uint8_t)(SYNC_IDLE | ((r8 + 42) / 85) << 4 | ((g8 + 42) / 85) << 2 | (b8 + 42) / 85);
+}
+
 void vga_pio_set_palette(const uint8_t *rgb, int stride) {
     while (palette_pending) tight_loop_contents();
     for (int i = 0; i < 256; i++) {
         const uint8_t *c = rgb + i * stride;
         palette_next[i] = entry(c[0], c[1], c[2]);
+        palette8_next[i] = entry8(c[0], c[1], c[2]);
     }
     palette_pending = true;
 }
+
+bool vga_pio_palette_pending(void) { return palette_pending; }
+void vga_pio_set_hires(bool on) { hires = on; }
 
 void vga_pio_set_row_callback(vga_pio_row_fn fn) { row_fn = fn; }
 void vga_pio_set_vsync_callback(void (*fn)(void)) { vsync_fn = fn; }
 
 /* The control channel has just started the data channel on a line: choose
  * the one after it. Odd lines repeat the even one (each source row twice). */
+static void dma_irq_body(void);
 static void __not_in_flash_func(dma_irq)(void) {
+    const uint32_t t0 = timer_hw->timerawl;
+    dma_irq_body();
+    const uint32_t dt = timer_hw->timerawl - t0;
+    if (dt > vga_pio_irq_max_us) vga_pio_irq_max_us = dt;
+    const uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + (uint)sm);
+    if (pio->fdebug & stall) pio->fdebug = stall, vga_pio_stalls++;
+}
+
+static void __not_in_flash_func(dma_irq_body)(void) {
     dma_hw->ints0 = 1u << dma_ctrl;
-    if (++screen_line == LINES_TOTAL) {
-        screen_line = 0;
+    if (++screen_line == LINES_TOTAL) screen_line = 0;
+    const uint32_t l = screen_line;
+    /* the frame's end at the start of the blanking, not at line 0: a vsync
+     * callback that starts the next frame's rows (a row cache filled by the
+     * other core) has the blanking's 45 lines to get ahead of the beam */
+    if (l == LINES_ACTIVE) {
         vga_pio_frame_count++;
         if (palette_pending) {
-            for (int i = 0; i < 256; i++) palette[i] = palette_next[i];
+            for (int i = 0; i < 256; i++) palette[i] = palette_next[i], palette8[i] = palette8_next[i];
             palette_pending = false;
         }
         if (vsync_fn) vsync_fn();
     }
-    const uint32_t l = screen_line;
     if (l >= LINES_ACTIVE) {
         dma_channel_set_read_addr(dma_ctrl, &line_ptr[l >= VS_FIRST && l <= VS_LAST ? 1 : 0], false);
+        return;
+    }
+    if (hires) {   /* every line its own row, the buffers in turn */
+        const int b = 2 + (int)(l & 1);
+        uint32_t *out = (uint32_t *)((uint8_t *)lines[b] + PICTURE_AT);
+        const uint8_t *src = row_fn ? row_fn(l) : NULL;
+        if (src) {
+            const uint32_t *s4 = (const uint32_t *)src;
+            for (int x = 0; x < 160; x++) {
+                const uint32_t w = s4[x];
+                out[x] = palette8[w & 0xFF] | (uint32_t)palette8[(w >> 8) & 0xFF] << 8 |
+                         (uint32_t)palette8[(w >> 16) & 0xFF] << 16 | (uint32_t)palette8[w >> 24] << 24;
+            }
+        } else {
+            for (int x = 0; x < 160; x++) out[x] = SYNC_IDLE * 0x01010101u;
+        }
+        dma_channel_set_read_addr(dma_ctrl, &line_ptr[b], false);
         return;
     }
     if (l & 1) return;   /* the same buffer again */
@@ -135,7 +182,7 @@ void vga_pio_init(PIO p, unsigned base_pin) {
     memset(vs, 0, HS_BYTES);
     memcpy(lines[2], lines[0], LINE_BYTES);
     memcpy(lines[3], lines[0], LINE_BYTES);
-    for (int i = 0; i < 256; i++) palette[i] = SYNC_IDLE << 8 | SYNC_IDLE;
+    for (int i = 0; i < 256; i++) palette[i] = SYNC_IDLE << 8 | SYNC_IDLE, palette8[i] = SYNC_IDLE;
 
     const uint offset = pio_add_program(pio, &pio_program);
     sm = pio_claim_unused_sm(pio, true);
@@ -169,6 +216,10 @@ void vga_pio_init(PIO p, unsigned base_pin) {
 }
 
 void vga_pio_start(void) {
+    /* DMA first on the bus, as the HSTX drivers have it: a line's words late
+     * behind core 0's PSRAM traffic shift the line (a picture that shakes
+     * while a program fills a frame buffer in PSRAM) */
+    bus_ctrl_hw->priority = BUSCTRL_BUS_PRIORITY_DMA_W_BITS | BUSCTRL_BUS_PRIORITY_DMA_R_BITS;
     /* the interrupt on the calling core (core 1) */
     irq_set_exclusive_handler(DMA_IRQ_0, dma_irq);
     irq_set_priority(DMA_IRQ_0, 0);

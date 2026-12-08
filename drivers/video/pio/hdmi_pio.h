@@ -39,7 +39,8 @@ void psxv_start(void);
 void hdmi_pio_load_palette(const uint8_t *rgb, int stride);
 /* frank-sdk: 640x480, a source pixel per output pixel, rows 0..479 of 640
  * bytes; only the first 16 colours (indices & 15), balanced symbols. Before
- * psxv_init(). */
+ * psxv_init(), or while the output runs: then from the next vblank (it waits
+ * for it, a frame at most), the palette table remade for the mode. */
 void hdmi_pio_set_hires(bool on);
 void hdmi_pio_show_palette(void);
 int hdmi_pio_palette_pending(void);

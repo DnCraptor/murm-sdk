@@ -67,12 +67,20 @@ static const uint8_t *__not_in_flash_func(fb_row)(uint32_t y) { return fb_ptr + 
 #include "hardware/pio.h"
 static void (*vsync_fn)(void);
 static const uint8_t *__not_in_flash_func(on_row)(uint32_t row) {
-    return row_fn && row < FRANK_VIDEO_H ? row_fn(row) : NULL;
+    return row_fn && row < (uint32_t)mode_h ? row_fn(row) : NULL;
 }
 static void __not_in_flash_func(on_vsync)(void) {
     if (vsync_fn) vsync_fn();
 }
+static void cmd_video(const char *args) {
+    (void)args;
+    printf("video: vga (pio) %dx%d, %lu frames, %lu FIFO stalls, line IRQ %lu us at most\n", mode_w, mode_h,
+           (unsigned long)vga_pio_frame_count, (unsigned long)vga_pio_stalls, (unsigned long)vga_pio_irq_max_us);
+    vga_pio_irq_max_us = 0;
+}
 void frank_video_init(void) {
+    extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
+    frank_console_add("video", cmd_video, "the VGA counters: frames");
     vga_pio_init(PIO_INSTANCE(FRANK_PIO_VIDEO), FRANK_VIDEO_VGA_BASE);
     vga_pio_set_row_callback(on_row);
     vga_pio_set_vsync_callback(on_vsync);
@@ -83,7 +91,11 @@ void frank_video_set_dvi(bool dvi) { (void)dvi; }
 void frank_video_start(void) { vga_pio_start(); }
 uint32_t frank_video_frame_count(void) { return vga_pio_frame_count; }
 const char *frank_video_backend(void) { return "vga"; }
-static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK_VIDEO_H; }
+static bool backend_mode(int w, int h) {
+    if (w == FRANK_VIDEO_W && h == FRANK_VIDEO_H) return vga_pio_set_hires(false), true;
+    if (w == FRANK_VIDEO_HIRES_W && h == FRANK_VIDEO_HIRES_H) return vga_pio_set_hires(true), true;
+    return false;
+}
 
 #elif FRANK_VIDEO_OUT_VGA
 /* ================= VGA over HSTX: DispHSTX (Miroslav Nemecek), time-dithered ================= */
@@ -446,10 +458,18 @@ static uint32_t __not_in_flash_func(audio_src)(void) {
     return (uint16_t)(l / 4) | (uint32_t)(uint16_t)(r / 4) << 16;
 }
 
+static void cmd_video(const char *args) {
+    (void)args;
+    printf("video: pio %dx%d, %lu frames, line IRQ %lu us at most (%lu us all told)\n", mode_w, mode_h,
+           (unsigned long)psxv_frame_count, (unsigned long)psxv_irq_max_us, (unsigned long)psxv_irq_us);
+}
+
 void frank_video_init(void) {
     psxv_init();
     hdmi_pio_set_row_callback(on_row);
     hdmi_pio_set_audio_source(audio_src);
+    extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
+    frank_console_add("video", cmd_video, "the HDMI counters: frames, the line IRQ's time");
 }
 
 void frank_video_set_vsync_callback(void (*fn)(void)) { psxv_set_vsync_callback(fn); }

@@ -60,12 +60,15 @@ typedef const uint8_t *(*frank_video_row_fn)(uint32_t row);
  * SCRATCH_Y. */
 void frank_video_init(void);
 void frank_video_set_row_callback(frank_video_row_fn fn);
-/* 320x240 (the default) or 640x480, before frank_video_start(). The 640x480
- * mode is HDMI only and has a full palette on HSTX; on PIO (Z0, M1) only its
- * first 16 colours, each channel at the nearest DC-balanced TMDS level (a
- * pixel next to any other pixel: there is no pair to balance it, as when
- * each pixel is doubled), so close to the asked colour, not exact. false: a
- * mode the output does not have (VGA, composite: 320x240 only). */
+/* 320x240 (the default) or 640x480, before frank_video_start() (on PIO also
+ * after: from the next vblank, which it waits for). The 640x480
+ * mode has a full palette on HSTX; on PIO (Z0, M1) only its first 16
+ * colours, each channel at the nearest DC-balanced TMDS level (a pixel next
+ * to any other pixel: there is no pair to balance it, as when each pixel is
+ * doubled), so close to the asked colour, not exact; on VGA through PIO
+ * (vga_pio) all 256, each the nearest of the ladder's 64 colours (switched at
+ * any time). false: a mode the output does not have (DispHSTX's VGA and
+ * composite: 320x240 only). */
 bool frank_video_set_mode(int w, int h);
 int frank_video_width(void);
 int frank_video_height(void);
