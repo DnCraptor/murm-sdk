@@ -274,6 +274,17 @@ static void stop_pwm(void) {
 
 /* ---------------- HDMI ---------------- */
 extern unsigned frank_hdmi_audio_write(const uint32_t *frames, unsigned n) __attribute__((weak));
+/* HDMI sound needs the HDMI picture: frank_video keeps its audio ring (the
+ * frank_hdmi_audio_* functions) in VGA and composite builds too, and with
+ * them taken as the test, a VGA build offered HDMI as its sound and played
+ * into nothing (frank-apple 2.00 on M2 VGA). */
+static bool hdmi_audio_out(void) {
+#if FRANK_VIDEO_OUT_VGA || FRANK_VIDEO_OUT_COMPOSITE
+    return false;
+#else
+    return frank_hdmi_audio_write != 0;
+#endif
+}
 
 unsigned __not_in_flash_func(frank_audio_write)(const uint32_t *frames, unsigned n) {
     if (out_kind == FRANK_AUDIO_HDMI) return frank_hdmi_audio_write ? frank_hdmi_audio_write(frames, n) : 0;
@@ -291,7 +302,7 @@ bool frank_audio_available(frank_audio_out_t out) {
 #ifdef FRANK_HAS_AUDIO_PWM
     case FRANK_AUDIO_PWM: return true;
 #endif
-    case FRANK_AUDIO_HDMI: return frank_hdmi_audio_write != 0;
+    case FRANK_AUDIO_HDMI: return hdmi_audio_out();
 #if defined(FRANK_HAS_AUDIO_I2S) && FRANK_AUDIO_I2S_DAC_TLV320DAC3100
     case FRANK_AUDIO_SPEAKER:
     case FRANK_AUDIO_HEADPHONES: return true;
@@ -400,7 +411,7 @@ int frank_audio_init(frank_audio_out_t out, uint32_t rate) {
 #ifdef FRANK_HAS_AUDIO_PWM
     case FRANK_AUDIO_PWM: ok = start_pwm(rate); break;
 #endif
-    case FRANK_AUDIO_HDMI: ok = frank_hdmi_audio_write != 0; break;
+    case FRANK_AUDIO_HDMI: ok = hdmi_audio_out(); break;
     default: break;
     }
     out_kind = ok ? (int)out : -1;

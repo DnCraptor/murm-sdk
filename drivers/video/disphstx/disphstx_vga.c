@@ -723,7 +723,11 @@ void DispHstxVgaInit()
 	DispHstxVgaRunning = True;
 
 	// start first DMA transfer
+	// frank-sdk: the FIFO is empty because the output has just started, not
+	// because a line was late: this first call is not counted
+	u32 late = DispHstxVgaLate;
 	DispHstxVgaIrqHandler();
+	DispHstxVgaLate = late;
 }
 
 // exchange videomode state descriptor, without terminating HSTX VGA mode
