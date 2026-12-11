@@ -2499,6 +2499,201 @@
     "clk": 12,
     "data": 14,
     "invert_pairs": true,
+    "pairs": [
+     "CK-",
+     "D0-",
+     "D2-",
+     "D1-"
+    ],
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
+ "PCP2": {
+  "audio": {
+   "pwm": {
+    "left": 28,
+    "right": 27
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 66,
+   "psram_mhz": 133,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "Olimex PICO-PC"
+  ],
+  "flash": {
+   "bytes": "4M"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "20": [
+    "nespad"
+   ],
+   "21": [
+    "nespad"
+   ],
+   "22": [
+    "sd"
+   ],
+   "25": [
+    "led"
+   ],
+   "27": [
+    "audio.pwm"
+   ],
+   "28": [
+    "audio.pwm"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "4": [
+    "sd"
+   ],
+   "5": [
+    "nespad"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "8": [
+    "psram"
+   ],
+   "9": [
+    "nespad"
+   ]
+  },
+  "id": "PCP2",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350a",
+  "name": "Olimex PICO-PC (Pico 2)",
+  "nespad": {
+   "clk": 5,
+   "data": 20,
+   "data2": 21,
+   "latch": 9
+  },
+  "pio": {
+   "nespad": 2,
+   "ps2": 0,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "ps2": {
+   "kbd_clk": 0,
+   "kbd_dat": 1,
+   "mouse_clk": 2,
+   "mouse_dat": 3
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 8
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 22,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.kbd"
+   ],
+   [
+    "video.hdmi",
+    "video.vga"
+   ]
+  ],
+  "sources": [
+   "pico-speccy cmake/board-pins.cmake PICO_PC",
+   "frank-dos src/board_config.h BOARD_PC"
+  ],
+  "usb": {
+   "native": "host"
+  },
+  "video": {
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "pairs": [
+     "CK-",
+     "D0-",
+     "D2-",
+     "D1-"
+    ],
     "rgb_not_bgr": true
    },
    "vga": {

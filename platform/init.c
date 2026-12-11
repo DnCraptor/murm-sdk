@@ -4,9 +4,10 @@
  * Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
  * SPDX-License-Identifier: MIT
  *
- * The early part runs as the first C constructor (priority 101; the SDK's own
- * runtime init is earlier), so the PSRAM is up before any C++ constructor
- * writes a global in .psram_bss (frank-diablo). Not a .preinit_array entry:
+ * On RP2350 the early part runs at constructor priority 101 (after the SDK
+ * runtime init), so PSRAM is up before C++ constructors write .psram_bss
+ * (frank-diablo). On RP2040 it runs after pico_unique_id (default priority
+ * 1000), but before ordinary C++ constructors. Not a .preinit_array entry:
  * SDK 2.2 runs those on core 1 as well when it launches, and a second PSRAM
  * init under core 0 bus-faults (frank-blood).
  */
@@ -50,6 +51,16 @@ static size_t psram_bytes;
  * (FRANK_RUNTIME_BOOT_GUARD). Its detection reads idle pins and its overclock
  * campaign picks the clock; frank_clocks_apply(), frank_psram_init_cs() and
  * frank_heap_add_psram() are its to call. */
+/* RP2040 boot diagnostics only; normal firmware keeps the early constructor. */
+#if PICO_RP2040 && defined(FRANK_BOOT_DIAG_NO_CTOR)
+static void frank_early_init(void) {
+#elif PICO_RP2040
+/* pico_unique_id reads the flash UID at constructor priority 1000. Its
+ * flash_do_cmd() restores XIP through boot2, including the original SSI
+ * divider. Finish that operation at the SDK startup clock before changing
+ * clk_sys and the divider; otherwise an overclock can overclock flash too. */
+static void __attribute__((constructor(1001))) frank_early_init(void) {
+#else
 static void __attribute__((constructor(101))) frank_early_init(void) {
     if (early_done || get_core_num() != 0) return;
     early_done = true;

@@ -47,6 +47,11 @@
 #include "hstx_packet.h"
 #include "pico.h"
 #include "../pio_video_compat.h"
+#include "../hdmi_lane_order.h"
+
+#if !FRANK_TMDS_SIDESET
+#error "hdmi_pio: explicit TMDS mapping requires six contiguous data pins; use HSTX or murm"
+#endif
 
 /* frank-sdk: the pins, lane order and PIO instance from the board
  * (boards/<id>.yaml video.hdmi, pio.video). Z0 wires the data lanes first, then
@@ -185,6 +190,9 @@ static const uint16_t ctl_sym[4] = {0x354, 0x0ab, 0x154, 0x2ab};
  * bits (a 2-bit pair a lane, the second half of the word 2 bits on). Lane 0
  * is TMDS channel 0 (blue, the syncs), 1 green, 2 red. */
 static uint64_t ser_lane(uint16_t sym, int lane) {
+#if FRANK_VIDEO_HDMI_HAS_PAIRS
+    return frank_tmds_ser_lane(sym, (unsigned)lane);
+#else
     int shift = lane == 1 ? 2 : (lane == 0) == (PIN_RGB_NOT_BGR != 0) ? 0 : 4;
     uint64_t out = 0;
     for (int i = 0; i < 10; i++) {
@@ -196,6 +204,7 @@ static uint64_t ser_lane(uint16_t sym, int lane) {
         out |= (uint64_t)b << shift;
     }
     return out;
+#endif
 }
 
 static uint64_t ser3(uint16_t l0, uint16_t l1, uint16_t l2) {
@@ -608,8 +617,8 @@ void psxv_init(void) {
     static const struct pio_program conv_program = {.instructions = conv_instr, .length = 5, .origin = -1};
     /* the output: a pixel in 10 steps on the 3 data pairs, the clock by side-set */
     static const uint16_t video_instr[] = {
-        0x7006, 0x7006, 0x7006, 0x7006, 0x7006, /* out pins, 6  side 2 */
-        0x6806, 0x6806, 0x6806, 0x6806, 0x6806, /* out pins, 6  side 1 */
+        FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH,
+        FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW,
     };
     static const struct pio_program video_program = {.instructions = video_instr, .length = 10, .origin = -1};
     uint off_conv = pio_add_program(PIO_VIDEO, &conv_program);
