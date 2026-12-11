@@ -30,5 +30,6 @@ void hdmi_murm_set_palette(const uint8_t *rgb, int stride);
 void hdmi_murm_start(void);
 
 extern volatile uint32_t hdmi_murm_frame_count;
+extern volatile uint32_t hdmi_murm_fifo_stalls, hdmi_murm_irq_max_us;
 
 #endif /* HDMI_MURM_H */

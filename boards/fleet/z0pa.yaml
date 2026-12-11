@@ -6,7 +6,7 @@ name: Z0pa
 slug: z0pa
 mcu: rp2350b
 role: single
-target: Z0
+target: Z0P2
 caps:
 - CAP_PSRAM_QMI
 - CAP_SD

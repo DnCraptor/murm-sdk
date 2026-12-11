@@ -247,11 +247,15 @@ static void cmd_core1(const char *a) {
 }
 static void cmd_psram(const char *a) {
     (void)a;
+#if PICO_RP2040
+    printf("PSRAM: not available on RP2040\n");
+#else
     uint8_t mf, kgd;
     frank_psram_id(&mf, &kgd);
     printf("PSRAM CS%u: %u KB, ID %02X %02X%s, cap %u MHz, test %s\n", frank_psram_cs(),
            (unsigned)(frank_psram_size() / 1024), mf, kgd, kgd == 0x5D ? "" : " (expected 5D)",
            frank_psram_mhz_cap(), frank_psram_test() ? "ok" : "FAILED");
+#endif
 }
 
 void frank_console_builtins(void) {

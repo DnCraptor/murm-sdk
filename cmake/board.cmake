@@ -1,6 +1,6 @@
 # frank-sdk — pick the board. Include BEFORE pico_sdk_import.cmake:
 #
-#   set(FRANK_BOARD M2 CACHE STRING "Board")      # or -DFRANK_BOARD=NA
+#   set(FRANK_BOARD M2P2 CACHE STRING "Board")      # or -DFRANK_BOARD=NA
 #   include(frank-sdk/cmake/board.cmake)
 #   include(frank-sdk/pico_sdk_import.cmake)
 #   project(myfw C CXX ASM)
@@ -36,9 +36,17 @@ if(FRANK_BOARD STREQUAL "NX")
     message(WARNING "frank-sdk: FRANK_BOARD=NX is NA now (FRANK Next rev A); rev B is NB")
     set(FRANK_BOARD NA CACHE STRING "Board" FORCE)
 endif()
+# Old build scripts may still use the ambiguous names for Pico 2 targets.
+if(FRANK_BOARD MATCHES "^(M1|M2|PC|Z0)$")
+    set(_old_board "${FRANK_BOARD}")
+    set(FRANK_BOARD "${_old_board}P2" CACHE STRING "Board" FORCE)
+    set(FRANK_BOARD "${_old_board}P2")
+    message(WARNING "frank-sdk: FRANK_BOARD=${_old_board} is now ${FRANK_BOARD}")
+endif()
 if(NOT FRANK_BOARD IN_LIST FRANK_BOARDS)
     message(FATAL_ERROR "frank-sdk: FRANK_BOARD=${FRANK_BOARD} is not one of: ${FRANK_BOARDS}")
 endif()
+set(FRANK_BOARD "${FRANK_BOARD}" CACHE STRING "Board" FORCE)
 set_property(CACHE FRANK_BOARD PROPERTY STRINGS ${FRANK_BOARDS})
 
 # what CMake needs to know of the board
@@ -64,6 +72,7 @@ _frank_board_get(FRANK_BOARD_ROLE role)
 _frank_board_get(FRANK_BOARD_CONSOLE_DEFAULT console default)
 _frank_board_get(FRANK_BOARD_VIDEO_BACKEND video hdmi backend)
 _frank_board_get(FRANK_BOARD_VGA_BASE video vga base)
+_frank_board_get(FRANK_BOARD_COMPOSITE_BASE video composite base)
 _frank_board_get(FRANK_BOARD_SD_MODE sd mode)
 _frank_board_get(FRANK_BOARD_SD_SPI_FALLBACK_DAT3 sd_spi_fallback dat3)
 _frank_board_get(FRANK_BOARD_USB_NATIVE usb native)
@@ -78,6 +87,9 @@ else()
     set(_rt_default OFF)
 endif()
 option(FRANK_RUNTIME_BOARD "The firmware finds its board at run time: nothing board-specific at boot" ${_rt_default})
+if(FRANK_BOARD_MCU STREQUAL "rp2040" AND FRANK_RUNTIME_BOARD)
+    message(FATAL_ERROR "frank-sdk: runtime board detection is not available on RP2040")
+endif()
 
 _frank_board_get(FRANK_BOARD_PIO_USB_DP usb pio_usb_dp)
 _frank_board_get(FRANK_BOARD_PIO_PIO_USB pio pio_usb)
@@ -98,7 +110,15 @@ endif()
 # the USB console the default is PIO-USB where the board has it, else none;
 # without it, both ports where the board has both, else the native port with
 # the UART console.
-if(FRANK_BOARD_PIO_USB_DP AND FRANK_BOARD_USB_NATIVE STREQUAL "host" AND NOT FRANK_CONSOLE STREQUAL "usb")
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    # PIO-USB is described in the board file, but its input driver is not
+    # ported to RP2040 yet. Do not take GPIO7 or PIO0 from Z0P1's NES pads.
+    if(FRANK_BOARD_USB_NATIVE STREQUAL "host" AND FRANK_CONSOLE STREQUAL "uart")
+        set(_host_default native)
+    else()
+        set(_host_default none)
+    endif()
+elseif(FRANK_BOARD_PIO_USB_DP AND FRANK_BOARD_USB_NATIVE STREQUAL "host" AND NOT FRANK_CONSOLE STREQUAL "usb")
     set(_host_default both)
 elseif(FRANK_BOARD_PIO_USB_DP AND (FRANK_CONSOLE STREQUAL "usb" OR NOT FRANK_BOARD_USB_NATIVE STREQUAL "host"))
     set(_host_default pio)
@@ -109,6 +129,9 @@ else()
 endif()
 set(FRANK_USB_HOST "${_host_default}" CACHE STRING "USB host: native, pio, both or none")
 set_property(CACHE FRANK_USB_HOST PROPERTY STRINGS native pio both none)
+if(FRANK_BOARD_MCU STREQUAL "rp2040" AND (FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both"))
+    message(FATAL_ERROR "frank-sdk: RP2040 PIO-USB input support is not ported yet")
+endif()
 if((FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "both") AND FRANK_CONSOLE STREQUAL "usb")
     message(FATAL_ERROR "frank-sdk: the native USB port cannot be the host and the console: FRANK_CONSOLE=uart or none, or FRANK_USB_HOST=pio")
 endif()
@@ -116,7 +139,7 @@ if(FRANK_USB_HOST STREQUAL "both" AND NOT FRANK_BOARD_USB_NATIVE STREQUAL "host"
     message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD}'s native USB port is not a host (boards/*.yaml usb.native)")
 endif()
 # PIO-USB takes a whole PIO: where the board gives it PS/2's instance
-# (boards/z0.yaml: "pio_usb: 1, only when PS/2 is compiled out"), a PIO-USB
+# (boards/z0p2.yaml: "pio_usb: 1, only when PS/2 is compiled out"), a PIO-USB
 # build has no PS/2 (frank-test's FRANK_NO_PS2). With both, PIO-USB found no
 # room and no USB keyboard worked (frank-idtech1 on the Waveshare PiZero).
 _frank_board_get(_pio_ps2 pio ps2)
@@ -142,7 +165,21 @@ if(FRANK_USB_HOST STREQUAL "both")
 endif()
 
 string(TOLOWER "${FRANK_BOARD}" _bl)
-set(PICO_PLATFORM rp2350 CACHE STRING "" FORCE)
+# Internal board IDs and header filenames are normalized, but firmware
+# filenames use the historical, case-sensitive Murmulator prefixes.
+set(_frank_prefix "${_bl}")
+if(FRANK_BOARD MATCHES "^PCP([12])$")
+    set(_frank_prefix "PCp${CMAKE_MATCH_1}")
+endif()
+set(FRANK_BOARD_PREFIX "${_frank_prefix}" CACHE INTERNAL "Firmware filename prefix" FORCE)
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    set(_frank_platform rp2040)
+elseif(FRANK_BOARD_MCU MATCHES "^rp2350[ab]$")
+    set(_frank_platform rp2350)
+else()
+    message(FATAL_ERROR "frank-sdk: unsupported MCU ${FRANK_BOARD_MCU} on ${FRANK_BOARD}")
+endif()
+set(PICO_PLATFORM "${_frank_platform}" CACHE STRING "" FORCE)
 set(PICO_BOARD "frank_${_bl}" CACHE STRING "Pico board type" FORCE)
 set(PICO_BOARD_HEADER_DIRS "${FRANK_SDK_DIR}/boards/gen" CACHE PATH "" FORCE)
 

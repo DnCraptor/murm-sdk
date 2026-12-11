@@ -25,7 +25,7 @@ jobs:
       matrix:
         # not TW: unstable (boards/tw.yaml), cmake refuses it; its code still
         # compiles in variants, with FRANK_ALLOW_UNSTABLE
-        board: [M1, M2, NA, NB, SL, SB, FZ, FN, Z0, PC, AF, OL]
+        board: [M1P2, M2P2, NA, NB, SL, SB, FZ, FN, Z0P2, PCP2, AF, OL]
         example: [hello, video, diag]
         exclude:
           - {board: SL, example: video}   # the slaves have no HDMI
@@ -45,10 +45,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
-          - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
-          - {board: M2, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
-          - {board: M2, example: diag, opts: "-DFRANK_CONSOLE=uart"}
+          - {board: M1P1, example: hello, opts: ""}   # RP2040 platform bring-up
+          - {board: M2P1, example: hello, opts: ""}
+          - {board: PCP1, example: hello, opts: ""}
+          - {board: Z0P1, example: hello, opts: ""}
+          - {board: M1P1, example: video, opts: ""}
+          - {board: M2P1, example: video, opts: ""}
+          - {board: PCP1, example: video, opts: ""}
+          - {board: Z0P1, example: video, opts: ""}
+          - {board: M1P1, example: video, opts: "-DFRANK_HDMI_DVI=ON"}
+          - {board: M1P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: M2P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: PCP1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: Z0P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: M1P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: PCP1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
+          - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite -DFRANK_TEST_COMPOSITE_PAL=ON"}
+          - {board: M1P1, example: flash, opts: ""}
+          - {board: M1P2, example: flash, opts: ""}
+          - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
+          - {board: M2P2, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
+          - {board: M2P2, example: diag, opts: "-DFRANK_CONSOLE=uart"}
           - {board: NA, example: dual, opts: ""}
           - {board: NB, example: dual, opts: ""}
           - {board: SB, example: dual, opts: ""}

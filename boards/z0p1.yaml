@@ -1,0 +1,36 @@
+# Z0P1: Waveshare RP2040-PiZero; not the RP2350-PiZero.
+# GPIO7 is shared by the legacy NES clock and the second USB socket (D-).
+id: Z0P1
+name: Waveshare RP2040-PiZero
+covers: [Waveshare RP2040-PiZero, Z0P1]
+mcu: rp2040
+role: single
+sources:
+  - pico-nes boards/rp2040pizero.h
+  - https://files.waveshare.com/wiki/RP2040-PiZero/RP2040-PiZero.pdf
+flash: {bytes: 16M, part: W25Q128JVSI}
+clocks:
+  cpu_mhz: 252
+  vreg: 1.30
+  flash_mhz: 66
+console:
+  default: usb
+  uart: {inst: 1, tx: 4, rx: 5}   # header TX/RX, not the legacy PS/2 pins
+usb: {native: host, pio_usb_dp: 6}
+video:
+  hdmi: {backend: pio, base: 22, clk: 28, data: 22, rgb_not_bgr: false, invert_pairs: false}
+sd: {mode: spi, spi: 0, clk: 18, cmd: 19, dat0: 20, dat3: 21}
+audio:
+  i2s: {data: 11, bclk: 12, lrck: 13, dac: external module}
+  pwm: {right: 11}
+ps2: {kbd_clk: 0, kbd_dat: 1}
+nespad: {clk: 7, latch: 8, data: 9, data2: 10}
+pio:
+  video: 1
+  ps2: 0
+  i2s: 0
+  nespad: 0
+  pio_usb: 0
+shared:
+  - [audio.i2s, audio.pwm]
+  - [nespad, usb.pio_usb]

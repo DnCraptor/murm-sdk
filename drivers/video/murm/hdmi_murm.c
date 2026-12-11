@@ -43,7 +43,9 @@
 #include "hardware/irq.h"
 #include "hardware/pio.h"
 #include "hardware/sync.h"
+#include "hardware/timer.h"
 #include "pico.h"
+#include "../pio_video_compat.h"
 
 #ifndef FRANK_PIO_VIDEO
 #error "hdmi_murm: the board names no PIO for video (boards/<id>.yaml pio.video)"
@@ -124,6 +126,7 @@ static hdmi_murm_row_cb_t row_cb;
 static void (*vsync_cb)(void);
 
 volatile uint32_t hdmi_murm_frame_count;
+volatile uint32_t hdmi_murm_fifo_stalls, hdmi_murm_irq_max_us;
 
 /* murm386's TMDS encoder: the 8 bits, XOR or XNOR in bit 8, bit 9 the XNOR's */
 static uint tmds_encoder(const uint8_t d8) {
@@ -316,7 +319,13 @@ static void IRQ_FN(make_line)(uint32_t line, uint32_t slot) {
 /* "ctrl" has loaded "line": a line starts. The next one is ready (made two
  * IRQs ago); this makes the one after it. */
 static void IRQ_FN(dma_irq)(void) {
+    const uint32_t t0 = timer_hw->timerawl;
     dma_hw->ints0 = 1u << DMA_CTRL;
+    const uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + sm_video);
+    if (PIO_VIDEO->fdebug & stall) {
+        PIO_VIDEO->fdebug = stall;
+        if (hdmi_murm_frame_count) hdmi_murm_fifo_stalls++;
+    }
     const uint32_t line = isr_line + 1 == TOTAL_LINES ? 0 : isr_line + 1;
     const uint32_t seq = isr_seq + 1;
     isr_line = line;
@@ -330,6 +339,8 @@ static void IRQ_FN(dma_irq)(void) {
     }
     const uint32_t next = line + 2 >= TOTAL_LINES ? line + 2 - TOTAL_LINES : line + 2;
     make_line(next, (seq + 2) & 3);
+    const uint32_t dt = timer_hw->timerawl - t0;
+    if (dt > hdmi_murm_irq_max_us) hdmi_murm_irq_max_us = dt;
 }
 
 void hdmi_murm_set_row_callback(hdmi_murm_row_cb_t cb) { row_cb = cb; }
@@ -364,6 +375,7 @@ static void pin_init(uint pin) {
 }
 
 void hdmi_murm_init(void) {
+    frank_pio_video_check_tmds();
     for (int i = 0; i < 256; i++) tmds[i] = (uint16_t)tmds_encoder((uint8_t)i);
     /* black until a palette comes; the control symbols for good */
     static const uint8_t zero[3];
@@ -422,9 +434,7 @@ void hdmi_murm_init(void) {
     sm_config_set_sideset(&cc, 2, false, false);
     for (int i = 0; i < 2; i++) pin_init(FRANK_VIDEO_HDMI_CLK + i);
     for (int i = 0; i < 6; i++) pin_init(FRANK_VIDEO_HDMI_DATA + i);
-    const uint64_t clk_mask = (uint64_t)3u << FRANK_VIDEO_HDMI_CLK;
-    pio_sm_set_pins_with_mask64(PIO_VIDEO, sm_video, clk_mask, clk_mask);
-    pio_sm_set_pindirs_with_mask64(PIO_VIDEO, sm_video, clk_mask, clk_mask);
+    frank_pio_video_clock_pins(PIO_VIDEO, sm_video, FRANK_VIDEO_HDMI_CLK);
     pio_sm_set_consecutive_pindirs(PIO_VIDEO, sm_video, FRANK_VIDEO_HDMI_DATA, 6, true);
     sm_config_set_out_pins(&cc, FRANK_VIDEO_HDMI_DATA, 6);
     sm_config_set_out_shift(&cc, true, true, 30);
@@ -464,6 +474,7 @@ void hdmi_murm_init(void) {
 
     /* "conv ctrl": the address machine's output into "conv", which it starts */
     d = dma_channel_get_default_config(DMA_CONV_CTRL);
+    frank_pio_video_dma_priority(&d);
     channel_config_set_transfer_data_size(&d, DMA_SIZE_32);
     channel_config_set_chain_to(&d, DMA_CONV);
     channel_config_set_read_increment(&d, false);
@@ -476,6 +487,7 @@ void hdmi_murm_init(void) {
 }
 
 void hdmi_murm_start(void) {
+    frank_pio_video_bus_priority();
     irq_set_exclusive_handler(DMA_IRQ_0, dma_irq);
     irq_set_priority(DMA_IRQ_0, 0);
     dma_channel_acknowledge_irq0(DMA_CTRL);

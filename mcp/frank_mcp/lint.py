@@ -51,8 +51,10 @@ def check(elf: str, irq_roots: list[str] | None = None) -> dict:
     # may make it as small as 4 KB, for a firmware that measured it)
     lim, top = by.get("__StackLimit"), by.get("__StackTop")
     if lim and top:
-        size, frank_layout = top[0] - lim[0], top[0] == 0x20080000
-        if frank_layout and size < 4 * 1024:
+        size = top[0] - lim[0]
+        frank_layout = top[0] in (0x20040000, 0x2003FF00, 0x20080000, 0x2007FF00)
+        reserve = 256 if top[0] in (0x2003FF00, 0x2007FF00) else 0
+        if frank_layout and size + reserve < 4 * 1024:
             find("stack-small", f"core 0 stack {size} bytes: under 4 KB")
         elif not frank_layout and size < 32 * 1024:
             find("stack-small", f"core 0 stack {size} bytes: under 32 KB, it overflows into core 1's (frank-blood)")

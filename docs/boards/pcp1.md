@@ -1,15 +1,15 @@
-# Olimex PICO-PC (Pico 2) — target `PC`
+# Olimex PICO-PC (Pico) — target `PCP1`
 
-Generated from [`boards/pc.yaml`](../../boards/pc.yaml) by `tools/gen_boards.py`. Do not edit.
+Generated from [`boards/pcp1.yaml`](../../boards/pcp1.yaml) by `tools/gen_boards.py`. Do not edit.
 
-- **MCU:** RP2350A, role single
-- **Covers:** Olimex PICO-PC
-- **Flash:** 4M
-- **PSRAM:** 8M on CS GPIO8
-- **Clocks:** CPU 504 MHz at 1.65 V, PSRAM ≤ 133 MHz, flash ≤ 66 MHz
+- **MCU:** RP2040, role single
+- **Covers:** Olimex RP2040-PICO-PC, PCp1
+- **Flash:** 2M
+- **PSRAM:** none
+- **Clocks:** CPU 252 MHz at 1.3 V, flash ≤ 66 MHz
 - **Console:** USB CDC by default; UART0 TX GPIO0 / RX GPIO1
-- **HDMI:** HSTX on GPIO12-19 (clock pair GPIO12)
-- **PIO:** video → PIO1, ps2 → PIO0, nespad → PIO2; PIO0 base 0, PIO1 base 0, PIO2 base 0
+- **HDMI:** PIO on GPIO12-19 (clock pair GPIO12)
+- **PIO:** video → PIO1, ps2 → PIO0, nespad → PIO0; PIO0 base 0, PIO1 base 0
 
 | GPIO | Function |
 |---:|---|
@@ -18,10 +18,9 @@ Generated from [`boards/pc.yaml`](../../boards/pc.yaml) by `tools/gen_boards.py`
 | 2 | ps2 |
 | 3 | ps2 |
 | 4 | sd |
-| 5 | nespad |
 | 6 | sd |
 | 7 | sd |
-| 8 | psram |
+| 8 | nespad |
 | 9 | nespad |
 | 12 | video.hdmi / video.vga |
 | 13 | video.hdmi / video.vga |
@@ -40,4 +39,4 @@ Generated from [`boards/pc.yaml`](../../boards/pc.yaml) by `tools/gen_boards.py`
 
 Shared (a build uses one of each group): console.uart vs ps2.kbd; video.hdmi vs video.vga
 
-Sources: pico-speccy cmake/board-pins.cmake PICO_PC; frank-dos src/board_config.h BOARD_PC
+Sources: pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8); pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28); boards/pcp2.yaml (shared carrier pinout and HDMI lane order)

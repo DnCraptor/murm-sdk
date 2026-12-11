@@ -56,6 +56,9 @@ static void core1_main(void) {
     while (1) __wfi();
 }
 
+/* The plain DVI backend deliberately exports no HDMI audio symbols. */
+#if !FRANK_VIDEO_HDMI_MURM && !FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_DVI
+#define VIDEO_TEST_AUDIO 1
 /* ---- the tone: a triangle wave, written ahead into the HDMI audio ring ---- */
 static volatile unsigned tone_hz = 1000;
 static uint32_t phase;
@@ -79,25 +82,46 @@ static void cmd_tone(const char *a) {
     tone_hz = (unsigned)strtoul(a, NULL, 0);
     printf("tone %u Hz\n", tone_hz);
 }
+#else
+#define VIDEO_TEST_AUDIO 0
+#endif
 
 static void cmd_stat(const char *a) {
     (void)a;
+#if VIDEO_TEST_AUDIO
     printf("video: %s, frame %lu, audio frames taken %lu, at %lu us\n", frank_video_backend(),
            (unsigned long)frank_video_frame_count(), (unsigned long)frank_hdmi_audio_consumed(),
            (unsigned long)time_us_32());
+#else
+    printf("video: %s, frame %lu, at %lu us (no HDMI audio)\n", frank_video_backend(),
+           (unsigned long)frank_video_frame_count(), (unsigned long)time_us_32());
+#endif
 }
 
 int main(void) {
     frank_init("video", FRANK_SDK_VERSION);
+#if VIDEO_TEST_AUDIO
     frank_console_add("tone", cmd_tone, "HZ: the HDMI test tone (0: silence)");
+#endif
     frank_console_add("stat", cmd_stat, "video back-end and frame count");
 
     draw_background();
     frank_video_init();
     make_palette();
     frank_video_set_row_callback(row);
+#if FRANK_VIDEO_OUT_COMPOSITE
+#if FRANK_TEST_COMPOSITE_PAL
+    frank_video_set_composite_pal(true);
+    const char *tv_system = "PAL";
+#else
+    const char *tv_system = "NTSC";
+#endif
+    frank_launch_core1(core1_main);
+    printf("video: composite %s, 320x240 source\n", tv_system);
+#else
     frank_launch_core1(core1_main);
     printf("video: %s back-end, 320x240 at 640x480@60\n", frank_video_backend());
+#endif
 
     frank_watchdog_start(2000);
     frank_boot_ok();
@@ -109,7 +133,9 @@ int main(void) {
         frank_crumb_tick();
         frank_watchdog_feed();
         frank_console_poll(NULL, NULL);
+#if VIDEO_TEST_AUDIO
         feed_audio();
+#endif
         uint32_t f = frank_video_frame_count();
         if (f == seen) continue;
         seen = f;

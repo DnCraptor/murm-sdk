@@ -46,6 +46,7 @@
 #include "hardware/timer.h"
 #include "hstx_packet.h"
 #include "pico.h"
+#include "../pio_video_compat.h"
 
 /* frank-sdk: the pins, lane order and PIO instance from the board
  * (boards/<id>.yaml video.hdmi, pio.video). Z0 wires the data lanes first, then
@@ -136,6 +137,7 @@ static hdmi_pio_audio_source_t audio_source;
 
 volatile uint32_t psxv_frame_count;
 volatile uint32_t psxv_irq_us, psxv_irq_max_us, psxv_resyncs;
+volatile uint32_t psxv_fifo_stalls;
 
 /* serialized lane symbols (see ser_lane): TERC4 by nibble, a lane each */
 static uint64_t terc_lane[3][16];
@@ -342,6 +344,14 @@ void hdmi_pio_set_hires(bool on) {
 
 /* 640 8-bit pixels to 320 indices of pairs (the first 16 colours) */
 static void __not_in_flash_func(convert_row_hires)(uint16_t *dst, const uint8_t *src) {
+#if PICO_RP2040
+    /* ARMv6-M faults on unaligned word loads. Keep the fast aligned path. */
+    if ((uintptr_t)src & 3u) {
+        for (int i = 0; i < ROW_PIXELS; i++)
+            dst[i] = ((src[2 * i] & 15u) << 4) | (src[2 * i + 1] & 15u);
+        return;
+    }
+#endif
     const uint32_t *s = (const uint32_t *)src;
     uint32_t *d = (uint32_t *)dst;
     for (int i = 0; i < ROW_PIXELS / 2; i++) {
@@ -352,6 +362,12 @@ static void __not_in_flash_func(convert_row_hires)(uint16_t *dst, const uint8_t 
 
 /* 8-bit pixels to 16-bit indices */
 static void __not_in_flash_func(convert_row)(uint16_t *dst, const uint8_t *src) {
+#if PICO_RP2040
+    if ((uintptr_t)src & 3u) {
+        for (int i = 0; i < ROW_PIXELS; i++) dst[i] = src[i];
+        return;
+    }
+#endif
     const uint32_t *s = (const uint32_t *)src;
     uint32_t *d = (uint32_t *)dst;
     for (int i = 0; i < ROW_PIXELS / 4; i++) {
@@ -434,6 +450,11 @@ static void __not_in_flash_func(dma_irq)(void) {
     static uint32_t line, slot; /* being sent */
     uint32_t t0 = timer_hw->timerawl;
     dma_hw->ints0 = 1u << DMA_LINE;
+    const uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + SM_VIDEO);
+    if (PIO_VIDEO->fdebug & stall) {
+        PIO_VIDEO->fdebug = stall;
+        if (psxv_frame_count) psxv_fifo_stalls++; /* ignore initial pipeline fill */
+    }
     uint32_t next = line + 1 == TOTAL_LINES ? 0 : line + 1;
     dma_channel_set_read_addr(DMA_CTRL, blocks[slot ^ 1], false);
     uint32_t after = next + 1 == TOTAL_LINES ? 0 : next + 1;
@@ -559,7 +580,9 @@ static void make_tables(void) {
 }
 
 void psxv_init(void) {
+    frank_pio_video_check_tmds();
     hard_assert((uint32_t)hdmi_tab == (uint32_t)pal_tab + 4096);
+    hard_assert(((uintptr_t)pal_tab & 0xffffu) + sizeof pal_tab + sizeof hdmi_tab <= 65536u);
     make_tables();
 
     for (int i = 0; i < 4; i++) dma_channel_claim(i);
@@ -606,9 +629,7 @@ void psxv_init(void) {
         gpio_set_drive_strength(PIN_DATA + i, GPIO_DRIVE_STRENGTH_12MA);
         gpio_set_slew_rate(PIN_DATA + i, GPIO_SLEW_RATE_FAST);
     }
-    uint64_t clk_mask = (uint64_t)3u << PIN_CLK;
-    pio_sm_set_pins_with_mask64(PIO_VIDEO, SM_VIDEO, clk_mask, clk_mask);
-    pio_sm_set_pindirs_with_mask64(PIO_VIDEO, SM_VIDEO, clk_mask, clk_mask);
+    frank_pio_video_clock_pins(PIO_VIDEO, SM_VIDEO, PIN_CLK);
     pio_sm_set_consecutive_pindirs(PIO_VIDEO, SM_VIDEO, PIN_DATA, 6, true);
     sm_config_set_out_pins(&cc, PIN_DATA, 6);
     sm_config_set_out_shift(&cc, true, true, 30);
@@ -619,6 +640,7 @@ void psxv_init(void) {
     /* "line": the ctrl words its blocks load (16-bit indices, chained to
      * "ctrl"; the IRQ after the third) */
     dma_channel_config d = dma_channel_get_default_config(DMA_LINE);
+    frank_pio_video_dma_priority(&d);
     channel_config_set_transfer_data_size(&d, DMA_SIZE_16);
     channel_config_set_read_increment(&d, true);
     channel_config_set_write_increment(&d, false);
@@ -635,6 +657,7 @@ void psxv_init(void) {
     /* "ctrl": a block (4 words) into the registers of "line", the last
      * write (ctrl_trig) starts it */
     d = dma_channel_get_default_config(DMA_CTRL);
+    frank_pio_video_dma_priority(&d);
     channel_config_set_transfer_data_size(&d, DMA_SIZE_32);
     channel_config_set_read_increment(&d, true);
     channel_config_set_write_increment(&d, true);
@@ -643,6 +666,7 @@ void psxv_init(void) {
 
     /* "conv": an index's 16 bytes to the output machine */
     d = dma_channel_get_default_config(DMA_CONV);
+    frank_pio_video_dma_priority(&d);
     channel_config_set_transfer_data_size(&d, DMA_SIZE_32);
     channel_config_set_chain_to(&d, DMA_CONV_CTRL);
     channel_config_set_read_increment(&d, true);
@@ -652,6 +676,7 @@ void psxv_init(void) {
 
     /* "conv ctrl": the address machine's output into "conv", which it starts */
     d = dma_channel_get_default_config(DMA_CONV_CTRL);
+    frank_pio_video_dma_priority(&d);
     channel_config_set_transfer_data_size(&d, DMA_SIZE_32);
     channel_config_set_chain_to(&d, DMA_CONV);
     channel_config_set_read_increment(&d, false);
@@ -673,6 +698,7 @@ void hdmi_pio_set_dvi(bool on) {
 }
 
 void psxv_start(void) {
+    frank_pio_video_bus_priority();
     irq_set_exclusive_handler(DMA_IRQ_0, dma_irq);
     irq_set_priority(DMA_IRQ_0, 0);
     dma_channel_acknowledge_irq0(DMA_LINE);

@@ -13,7 +13,7 @@
 # FRANK_HAS_<PATH> 1 (FRANK_HAS_PS2, FRANK_HAS_AUDIO_I2S, FRANK_HAS_LINK...).
 #
 # Before writing, each board is checked:
-#   - every GPIO exists on its package (RP2350A 0-29, RP2350B 0-47);
+#   - every GPIO exists on its package (RP2040 0-29, RP2350A 0-29, RP2350B 0-47);
 #   - no GPIO belongs to two functions unless a `shared` group allows it;
 #   - each PIO instance's pins fit one 32-pin window (gpio base 0 or 16);
 #   - the slave/master pairs agree on the clock.
@@ -34,7 +34,7 @@ import sys
 import yaml
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
-GPIO_COUNT = {"rp2350a": 30, "rp2350b": 48}
+GPIO_COUNT = {"rp2040": 30, "rp2350a": 30, "rp2350b": 48}
 VREG = {1.10: "1_10", 1.15: "1_15", 1.20: "1_20", 1.25: "1_25", 1.30: "1_30",
         1.35: "1_35", 1.40: "1_40", 1.50: "1_50", 1.60: "1_60", 1.65: "1_65",
         1.70: "1_70", 1.80: "1_80", 1.90: "1_90", 2.00: "2_00"}
@@ -118,7 +118,17 @@ def check(b, claims):
     errs = []
     n = GPIO_COUNT.get(b["mcu"])
     if n is None:
-        raise BoardError(f"{b['id']}: mcu must be rp2350a or rp2350b")
+        raise BoardError(f"{b['id']}: mcu must be rp2040, rp2350a or rp2350b")
+    rp2040 = b["mcu"] == "rp2040"
+    if rp2040:
+        if "psram" in b or "psram_mhz" in b["clocks"] or "psram_rxdelay" in b["clocks"]:
+            errs.append("RP2040 has no memory-mapped PSRAM")
+        if b.get("video", {}).get("hdmi", {}).get("backend") == "hstx":
+            errs.append("RP2040 has no HSTX")
+        if float(b["clocks"]["vreg"]) > 1.30:
+            errs.append("RP2040 core voltage must not exceed 1.30 V")
+        if b.get("runtime"):
+            errs.append("RP2040 does not support the RP2350 runtime board fleet")
     owner = {}
     for f, pins in claims.items():
         for p in pins:
@@ -138,8 +148,9 @@ def check(b, claims):
     bases = {}
     by_pio = {}
     for func, inst in b.get("pio", {}).items():
-        if inst not in (0, 1, 2):
-            errs.append(f"pio.{func}: instance must be 0, 1 or 2")
+        if inst not in ((0, 1) if rp2040 else (0, 1, 2)):
+            errs.append(f"pio.{func}: instance must be 0 or 1" if rp2040 else
+                        f"pio.{func}: instance must be 0, 1 or 2")
             continue
         # "video" takes video.hdmi, "i2s" audio.i2s, "pio_usb" usb.pio_usb
         fpins = [p for f, ps_ in claims.items() if f == func or f.startswith(func + ".")
@@ -186,6 +197,8 @@ def flatten(prefix, v, out):
 
 def header(b, bases):
     bid = b["id"].lower()
+    rp2040 = b["mcu"] == "rp2040"
+    platform = "rp2040" if rp2040 else "rp2350"
     g = f"_BOARDS_FRANK_{b['id']}_H"
     L = [
         "// -----------------------------------------------------",
@@ -198,7 +211,7 @@ def header(b, bases):
         f"#ifndef {g}",
         f"#define {g}",
         "",
-        "pico_board_cmake_set(PICO_PLATFORM, rp2350)",
+        f"pico_board_cmake_set(PICO_PLATFORM, {platform})",
         "",
         f"#define FRANK_TARGET_{b['id']} 1",
         f"#define FRANK_BOARD_ID \"{b['id']}\"",
@@ -211,16 +224,18 @@ def header(b, bases):
               "#define PICO_RP2350A 0",
               "pico_board_cmake_set_default(PICO_PIO_USE_GPIO_BASE, 1)",
               "#ifndef PICO_PIO_USE_GPIO_BASE", "#define PICO_PIO_USE_GPIO_BASE 1", "#endif"]
-    else:
+    elif not rp2040:
         L += ["#define PICO_RP2350A 1"]
     fl = b.get("flash", {})
     fbytes = size_bytes(fl.get("bytes", "16M"))
     L += ["", "#define PICO_BOOT_STAGE2_CHOOSE_W25Q080 1",
-          "#ifndef PICO_FLASH_SPI_CLKDIV", "#define PICO_FLASH_SPI_CLKDIV 2", "#endif",
+          "#ifndef PICO_FLASH_SPI_CLKDIV", f"#define PICO_FLASH_SPI_CLKDIV {4 if rp2040 else 2}", "#endif",
           f"pico_board_cmake_set_default(PICO_FLASH_SIZE_BYTES, ({fbytes // (1 << 20)} * 1024 * 1024))",
-          "#ifndef PICO_FLASH_SIZE_BYTES", f"#define PICO_FLASH_SIZE_BYTES ({fbytes // (1 << 20)} * 1024 * 1024)", "#endif",
-          "pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)",
-          "#ifndef PICO_RP2350_A2_SUPPORTED", "#define PICO_RP2350_A2_SUPPORTED 1", "#endif", ""]
+          "#ifndef PICO_FLASH_SIZE_BYTES", f"#define PICO_FLASH_SIZE_BYTES ({fbytes // (1 << 20)} * 1024 * 1024)", "#endif"]
+    if not rp2040:
+        L += ["pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)",
+              "#ifndef PICO_RP2350_A2_SUPPORTED", "#define PICO_RP2350_A2_SUPPORTED 1", "#endif"]
+    L.append("")
 
     def dflt(name, val):
         L.extend([f"#ifndef {name}", f"#define {name} {val}", "#endif"])
@@ -258,14 +273,16 @@ def header(b, bases):
     # other (a firmware's -DFRANK_CPU_MHZ) the safe maxima, the delays computed
     L.append(f"#define FRANK_BOARD_CPU_MHZ {c['cpu_mhz']}   // the clock the PSRAM/flash values are tuned for")
     L.append("#if FRANK_CPU_MHZ == FRANK_BOARD_CPU_MHZ")
-    dflt("FRANK_PSRAM_MHZ", c["psram_mhz"])
+    if not rp2040:
+        dflt("FRANK_PSRAM_MHZ", c["psram_mhz"])
     if "psram_rxdelay" in c:
         dflt("FRANK_PSRAM_RXDELAY", c["psram_rxdelay"])
     dflt("FRANK_FLASH_MHZ", c["flash_mhz"])
     if "flash_rxdelay" in c:
         dflt("FRANK_FLASH_RXDELAY", c["flash_rxdelay"])
     L.append("#else")
-    dflt("FRANK_PSRAM_MHZ", min(133, int(c["psram_mhz"])))
+    if not rp2040:
+        dflt("FRANK_PSRAM_MHZ", min(133, int(c["psram_mhz"])))
     dflt("FRANK_FLASH_MHZ", min(66, int(c["flash_mhz"])))
     L.append("#endif")
     con = b.get("console", {}).get("default", "uart")
@@ -319,9 +336,13 @@ def doc(b, owner, bases):
          + (f" (GPIO{b['psram']['cs_rp2350a']} with an RP2350A)" if "cs_rp2350a" in b.get("psram", {}) else ""),
          ]
     c = b["clocks"]
-    L.append(f"- **Clocks:** CPU {c['cpu_mhz']} MHz at {c['vreg']} V, PSRAM ≤ {c['psram_mhz']} MHz"
-             + (f" (RXDELAY {c['psram_rxdelay']})" if "psram_rxdelay" in c else "")
-             + f", flash ≤ {c['flash_mhz']} MHz" + (f" (RXDELAY {c['flash_rxdelay']})" if "flash_rxdelay" in c else ""))
+    if b["mcu"] == "rp2040":
+        L[-1] = "- **PSRAM:** none"
+        L.append(f"- **Clocks:** CPU {c['cpu_mhz']} MHz at {c['vreg']} V, flash ≤ {c['flash_mhz']} MHz")
+    else:
+        L.append(f"- **Clocks:** CPU {c['cpu_mhz']} MHz at {c['vreg']} V, PSRAM ≤ {c['psram_mhz']} MHz"
+                 + (f" (RXDELAY {c['psram_rxdelay']})" if "psram_rxdelay" in c else "")
+                 + f", flash ≤ {c['flash_mhz']} MHz" + (f" (RXDELAY {c['flash_rxdelay']})" if "flash_rxdelay" in c else ""))
     con = b.get("console", {})
     u = con.get("uart")
     L.append(f"- **Console:** {dict(usb='USB CDC', none='none').get(con.get('default'), 'UART')} by default"

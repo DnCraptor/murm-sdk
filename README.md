@@ -4,21 +4,29 @@ The common base of the FRANK RP2350 firmware: board definitions, the platform (c
 PSRAM, heap, console, reboot and hang recovery), drivers, examples, the fleet's
 hard-won lessons, and MCP servers that build, flash and check firmware on the bench.
 
-| Target | Board | Video | Sound | Input |
-|---|---|---|---|---|
-| `M2` | FRANK M2 / Murmulator 2.0 pinout (FRANK, PGA, MegaFRANK, miniFRANK) | HDMI (HSTX or PIO), VGA, composite | I2S, PWM, HDMI | USB, PS/2, NES |
-| `M1` | Murmulator 1.x + Pico 2 ("M1P2") | HDMI (PIO) | I2S, PWM, HDMI | USB, PS/2, NES |
-| `NA` + `SL` | FRANK Next rev A (1.xx), master + slave (`NX` before) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
-| `NB` + `SB` | FRANK Next rev B (2.xx), master + slave; no board built yet (the slave's link is wired mirrored: drivers/link's reversed layout) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
-| `FZ` | FRANK Z0 | HDMI (HSTX) | TLV320 (I2S), PCM5122 DAC HAT, HDMI | PIO-USB |
-| `FN` | FRANK Nano | HDMI (HSTX) | HDMI | PIO-USB |
-| `Z0` | Waveshare RP2350-PiZero | HDMI (PIO) | PCM5122 DAC HAT, I2S module, PWM, HDMI | USB / PIO-USB (PS/2 when not PIO-USB), NES |
-| `PC` | Olimex PICO-PC + Pico 2 | HDMI (HSTX), VGA | PWM, HDMI | USB, PS/2, NES |
-| `TW` | UKTailwind Pico Computer 3 — **unstable** (does not run 504 MHz; cmake refuses it unless `-DFRANK_ALLOW_UNSTABLE=ON`) | HDMI (HSTX) | PCM5102A (I2S), HDMI | USB (hub); PS/2, NES on its I/O header |
-| `OL` | Olimex RP2350pc (its own RP2350B; not the PICO-PC carrier) | HDMI (HSTX, its own pair order) | ES8311 (I2S), HDMI | USB (hub) |
-| `AF` | Adafruit Fruit Jam (not yet run here) | HDMI (HSTX) | TLV320 (I2S), HDMI | PIO-USB |
-| `GA`, `GB`, `XT` | any board of the package, found at run time (frank-test's images; XT = xt8086, no console) | the firmware's | the firmware's | the firmware's |
-| `HOST` | the desktop (SDL2): `cmake -S host -DAPP_DIR=...` | window | SDL | keyboard, mouse |
+| Target (`FRANK_BOARD`) | UF2 prefix (case-sensitive) | Board | Video | Sound | Input |
+|---|---|---|---|---|---|
+| `M2P2` | `m2p2-` | FRANK M2 / Murmulator 2.0 pinout (FRANK, PGA, MegaFRANK, miniFRANK) | HDMI (HSTX or PIO), VGA, composite | I2S, PWM, HDMI | USB, PS/2, NES |
+| `M1P2` | `m1p2-` | Murmulator 1.x + Pico 2 ("M1P2") | HDMI (PIO) | I2S, PWM, HDMI | USB, PS/2, NES |
+| `M1P1` | `m1p1-` | Murmulator 1.x + Pico (RP2040); platform/hello bring-up | pending | pending | pending |
+| `M2P1` | `m2p1-` | Murmulator 2.0 + Pico (RP2040); platform/hello bring-up | pending | pending | pending |
+| `NA` + `SL` | `na-` / `sl-` | FRANK Next rev A (1.xx), master + slave (`NX` before) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
+| `NB` + `SB` | `nb-` / `sb-` | FRANK Next rev B (2.xx), master + slave; no board built yet (the slave's link is wired mirrored: drivers/link's reversed layout) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
+| `FZ` | `fz-` | FRANK Z0 | HDMI (HSTX) | TLV320 (I2S), PCM5122 DAC HAT, HDMI | PIO-USB |
+| `FN` | `fn-` | FRANK Nano | HDMI (HSTX) | HDMI | PIO-USB |
+| `Z0P2` | `z0p2-` | Waveshare RP2350-PiZero | HDMI (PIO) | PCM5122 DAC HAT, I2S module, PWM, HDMI | USB / PIO-USB (PS/2 when not PIO-USB), NES |
+| `Z0P1` | `z0p1-` | Waveshare RP2040-PiZero; platform/hello bring-up | pending | pending | pending |
+| `PCP2` | `PCp2-` | Olimex PICO-PC + Pico 2 | HDMI (HSTX), VGA | PWM, HDMI | USB, PS/2, NES |
+| `PCP1` | `PCp1-` | Olimex PICO-PC + Pico (RP2040); platform/hello bring-up | pending | pending | pending |
+| `TW` | `tw-` | UKTailwind Pico Computer 3 — **unstable** (does not run 504 MHz; cmake refuses it unless `-DFRANK_ALLOW_UNSTABLE=ON`) | HDMI (HSTX) | PCM5102A (I2S), HDMI | USB (hub); PS/2, NES on its I/O header |
+| `OL` | `ol-` | Olimex RP2350pc (its own RP2350B; not the PICO-PC carrier) | HDMI (HSTX, its own pair order) | ES8311 (I2S), HDMI | USB (hub) |
+| `AF` | `af-` | Adafruit Fruit Jam (not yet run here) | HDMI (HSTX) | TLV320 (I2S), HDMI | PIO-USB |
+| `GA`, `GB`, `XT` | `ga-` / `gb-` / `xt-` | any board of the package, found at run time (frank-test's images; XT = xt8086, no console) | the firmware's | the firmware's | the firmware's |
+| `HOST` | — | the desktop (SDL2): `cmake -S host -DAPP_DIR=...` | window | SDL | keyboard, mouse |
+
+Firmware images are named `<prefix><name>.uf2`, e.g. `m1p2-hello.uf2` and
+`PCp2-hello.uf2`. The CMake board IDs are case-insensitive; the filename prefixes
+are not.
 
 Every HDMI output carries sound (data islands) or runs as DVI (`frank_video_set_dvi`); a
 board with HSTX pins can take the PIO back-end too (`-DFRANK_HDMI_BACKEND=pio`). Every HDMI
@@ -68,7 +76,7 @@ cd mcp && python3 -m venv .venv && .venv/bin/pip install -e ".[test]"
 
 Verified on FRANK Next: the platform, HDMI picture and sound, SDIO, the TLV320 at
 44.1 kHz, the recovery path. Built and linted for every board, not yet run on hardware:
-M1, M2, FZ, FN, Z0, PC; VGA, composite, PWM audio, PS/2, NES pad, USB host, the link
+M1P2, M2P2, FZ, FN, Z0P2, PCP2; VGA, composite, PWM audio, PS/2, NES pad, USB host, the link
 (the Next's slave is not on USB on the bench).
 
 ## Licence
