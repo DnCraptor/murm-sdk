@@ -13,6 +13,12 @@ add_subdirectory(${FRANK_SDK_DIR} frank-sdk)
 
 add_executable(video main.c)
 target_link_libraries(video frank_video)
+# The software composite encoder needs more CPU time on RP2040 than
+# the other video backends. Only this UAT example uses the higher clock.
+if(FRANK_BOARD_MCU STREQUAL "rp2040" AND FRANK_VIDEO_OUT STREQUAL "composite")
+    set(FRANK_TEST_COMPOSITE_CPU_MHZ 396 CACHE STRING "RP2040 composite UAT CPU frequency (MHz)")
+    target_compile_definitions(video PRIVATE FRANK_CPU_MHZ=${FRANK_TEST_COMPOSITE_CPU_MHZ})
+endif()
 option(FRANK_TEST_COMPOSITE_PAL "Test the composite output in PAL instead of NTSC" OFF)
 if(FRANK_TEST_COMPOSITE_PAL)
     if(NOT FRANK_VIDEO_OUT STREQUAL "composite")
