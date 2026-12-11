@@ -58,8 +58,8 @@ jobs:
           - {board: M2P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
           - {board: PCP1, example: video, opts: "-DFRANK_HDMI_DVI=ON"}
           - {board: PCP1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
-          - {board: PCP2, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
-          - {board: PCP2, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: PC, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
+          - {board: PC, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
           - {board: Z0P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
           - {board: M1P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}

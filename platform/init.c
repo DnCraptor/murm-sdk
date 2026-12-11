@@ -51,10 +51,7 @@ static size_t psram_bytes;
  * (FRANK_RUNTIME_BOOT_GUARD). Its detection reads idle pins and its overclock
  * campaign picks the clock; frank_clocks_apply(), frank_psram_init_cs() and
  * frank_heap_add_psram() are its to call. */
-/* RP2040 boot diagnostics only; normal firmware keeps the early constructor. */
-#if PICO_RP2040 && defined(FRANK_BOOT_DIAG_NO_CTOR)
-static void frank_early_init(void) {
-#elif PICO_RP2040
+#if PICO_RP2040
 /* pico_unique_id reads the flash UID at constructor priority 1000. Its
  * flash_do_cmd() restores XIP through boot2, including the original SSI
  * divider. Finish that operation at the SDK startup clock before changing
@@ -62,6 +59,7 @@ static void frank_early_init(void) {
 static void __attribute__((constructor(1001))) frank_early_init(void) {
 #else
 static void __attribute__((constructor(101))) frank_early_init(void) {
+#endif
     if (early_done || get_core_num() != 0) return;
     early_done = true;
 #if FRANK_RUNTIME_BOARD
