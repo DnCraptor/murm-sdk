@@ -8,6 +8,7 @@ role: single
 sources:
   - frank-dos src/board_config.h BOARD_M1 (images m1p2-*), CMakeLists.txt
   - "frank-dos drivers/hdmi/hdmi.h (the M1/M2 lane order: clock first, RGB, inverted)"
+  - pico-nes and pico-gameboy drivers/tv/tv.h and drivers/tv-software/tv-software.h (TV_BASE_PIN 6)
 flash: {bytes: 4M}      # the Pico 2's; a 16 MB module reports its own
 psram: {cs: 19, cs_rp2350b: 47, bytes: 8M}
 clocks:                 # 504 MHz: PIO HDMI wants a 252 MHz multiple (frank-dos boosts to it)
@@ -22,6 +23,7 @@ usb: {native: host}
 video:
   hdmi: {backend: pio, base: 6, clk: 6, data: 8, rgb_not_bgr: true, invert_pairs: true}
   vga: {base: 6}
+  composite: {base: 6}
 sd: {mode: spi, spi: 0, clk: 2, cmd: 3, dat0: 4, dat3: 5}
 audio:
   i2s: {data: 26, bclk: 27, lrck: 28, dac: TDA1387}
@@ -37,5 +39,5 @@ pio:
 shared:
   - [console.uart, ps2.kbd]
   - [audio.i2s, audio.pwm]
-  - [video.hdmi, video.vga]
+  - [video.hdmi, video.vga, video.composite]
   - [ps2, nespad]

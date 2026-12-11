@@ -18,7 +18,7 @@ def variants(board):
     yield "video-murm", "video", ["-DFRANK_VIDEO_OUT=hdmi", "-DFRANK_HDMI_BACKEND=murm"]
     if board != "Z0P1":
         yield "video-vga", "video", ["-DFRANK_VIDEO_OUT=vga", "-DFRANK_VGA_BACKEND=pio"]
-    if board == "M2P1":
+    if board in ("M1P1", "M2P1"):
         yield "video-ntsc", "video", ["-DFRANK_VIDEO_OUT=composite", "-DFRANK_TEST_COMPOSITE_PAL=OFF"]
         yield "video-pal", "video", ["-DFRANK_VIDEO_OUT=composite", "-DFRANK_TEST_COMPOSITE_PAL=ON"]
 

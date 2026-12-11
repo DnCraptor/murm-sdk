@@ -9,6 +9,7 @@ sources:
   - pico-nes boards/murmulator.h, CMakeLists.txt
   - pico-gameboy boards/murmulator.h, src/clocks.c
   - boards/m1p2.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)
+  - pico-nes and pico-gameboy drivers/tv/tv.h and drivers/tv-software/tv-software.h (TV_BASE_PIN 6)
 flash: {bytes: 2M}
 clocks:
   cpu_mhz: 252
@@ -21,6 +22,7 @@ usb: {native: host}
 video:
   hdmi: {backend: pio, base: 6, clk: 6, data: 8, rgb_not_bgr: true, invert_pairs: true}
   vga: {base: 6}
+  composite: {base: 6}
 sd: {mode: spi, spi: 0, clk: 2, cmd: 3, dat0: 4, dat3: 5}
 audio:
   i2s: {data: 26, bclk: 27, lrck: 28, dac: TDA1387}
@@ -36,4 +38,4 @@ pio:
 shared:
   - [console.uart, ps2.kbd]
   - [audio.i2s, audio.pwm]
-  - [video.hdmi, video.vga]
+  - [video.hdmi, video.vga, video.composite]

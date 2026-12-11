@@ -36,7 +36,7 @@ frank_firmware(myfw)                          # the platform, linker script, con
 | `FRANK_USB_HOST` | `native`, `pio`, `both` (the native port and PIO-USB, pico-speccy's), `none` | PIO-USB where the board has it and the console is USB; both where the board has both and the console is not USB (Z0P2); the native port with a UART console; else none |
 | `frank_linker_script(t LAUNCHER_KB n)` | in CMake, after `frank_firmware` | not a launcher: with it the firmware runs from the top n KB of a 16 MB flash and can write and start UF2 firmware below it (`frank/launch.h`, frank-kickstart's scheme) |
 | `FRANK_USB_MSC` | `ON`, `OFF` | `OFF`: with `ON` (and a USB host) a USB stick on the host port is FatFs volume `1:` (`frank_usb_disk_*`, `frank/storage.h`) |
-| `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (RP2350: 504 MHz only; M2P1: 252 MHz bring-up, [why](gotchas/composite-504-only.md)) | `hdmi` |
+| `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (RP2350: 504 MHz only; M1P1/M2P1: 252 MHz bring-up, [why](gotchas/composite-504-only.md)) | `hdmi` |
 | `FRANK_VGA_BACKEND` | `hstx` (DispHSTX, GPIO12-19), `pio` (any pins) | `hstx` where the ladder is on GPIO12-19, else `pio` |
 | `FRANK_HDMI_BACKEND` | `hstx`, `pio`, `murm` (plain DVI over PIO, murm386's: for older DVI monitors; no HDMI sound, 320x240 only, clk_sys 252, 378 or 504 MHz) | the board's (PIO is the only one off GPIO12-19) |
 | `FRANK_HDMI_DVI` | `ON`, `OFF` | `OFF`: the HDMI link only while the sound is on HDMI (`frank_audio`), plain DVI otherwise; `ON`: the HDMI back-end (hstx or pio) in plain DVI for good, no HDMI sound: the same lines with no data islands, preambles or guard bands (DnCraptor's murm386 HSTX driver), every mode and clock of the back-end |
