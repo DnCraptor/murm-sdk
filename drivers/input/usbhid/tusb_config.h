@@ -106,7 +106,9 @@ extern "C" {
 //--------------------------------------------------------------------
 
 #define CFG_TUH_HID_EPIN_BUFSIZE 64
-#define CFG_TUH_HID_EPOUT_BUFSIZE 64
+/* OUT: nothing sends output reports (a keyboard's LEDs would be 1 byte):
+ * 16, not 64, x 8 interfaces of SRAM (frank-duke3d on AF ran out) */
+#define CFG_TUH_HID_EPOUT_BUFSIZE 16
 
 #ifdef __cplusplus
 }

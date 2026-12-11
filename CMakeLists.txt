@@ -475,6 +475,10 @@ if(FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "pio" OR FRANK_US
         ${_hid}/hid_app.c ${_hid}/hid_mouse.c ${_hid}/hid_pad_layout.c ${_hid}/hid_ri.c ${_hid}/hid_rip.c ${_hid}/xinput_host.c)
     target_include_directories(frank_input INTERFACE ${_hid})
     target_link_libraries(frank_input INTERFACE tinyusb_host hardware_dma)
+    # Pico-PIO-USB's endpoint pool: 20, not 32, at 188 bytes each (a hub, a
+    # receiver, a keyboard and a pad take ~14; frank-duke3d on FN/Z0/AF ran
+    # out of SRAM with TinyUSB 0.21's)
+    target_compile_definitions(frank_input INTERFACE PIO_USB_EP_POOL_CNT=20)
     if(FRANK_USB_HOST STREQUAL "pio")
         target_compile_definitions(frank_input INTERFACE FRANK_USB_HOST=2 CFG_TUH_RPI_PIO_USB=1
             PIO_USB_DP_PIN=${FRANK_BOARD_PIO_USB_DP} PIO_USB_PIO=${FRANK_BOARD_PIO_PIO_USB})
