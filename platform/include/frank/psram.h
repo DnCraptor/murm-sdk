@@ -18,11 +18,17 @@ extern "C" {
 #define FRANK_PSRAM_NOCACHE 0x15000000u  /* the same memory, uncached */
 
 /* Static PSRAM data: these go to .psram_bss / .psram_data (zeroed / copied by
- * frank_psram_init, before any C++ constructor). */
+ * frank_psram_init, before any C++ constructor). On RP2040 they are ordinary
+ * SRAM objects, subject to the SRAM linker limit; dynamic PSRAM allocation
+ * returns NULL. Large static arrays must be conditional at the call site. */
 #ifdef FRANK_HOST   /* the host build: plain memory */
 #define FRANK_PSRAM_BSS
 #define FRANK_PSRAM_DATA
 #define FRANK_SRAM_BSS
+#elif PICO_RP2040
+#define FRANK_PSRAM_BSS
+#define FRANK_PSRAM_DATA
+#define FRANK_SRAM_BSS   __attribute__((section(".sram_bss")))
 #else
 #define FRANK_PSRAM_BSS  __attribute__((section(".psram_bss")))
 #define FRANK_PSRAM_DATA __attribute__((section(".psram_data")))

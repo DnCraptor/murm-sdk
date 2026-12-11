@@ -16,7 +16,12 @@
 #include <string.h>
 
 #include "hardware/irq.h"
+#if PICO_RP2040
+#include "hardware/structs/vreg_and_chip_reset.h"
+#include "hardware/timer.h"
+#else
 #include "hardware/structs/powman.h"
+#endif
 #include "hardware/structs/psm.h"
 #include "hardware/structs/timer.h"
 #include "hardware/sync.h"
@@ -43,7 +48,13 @@ static volatile uint32_t __attribute__((section(".uninitialized_data"))) crash_i
  *   [0] boot guard: BOOT_MAGIC | in-progress 0x100 | failed boots
  *   [5] [6] the last asked-for reboot: caller, 0x5EB00700 | core */
 #define BOOT_MAGIC 0xF4A10000u
+#if PICO_RP2040
+#define BOOT_WATCHDOG_MS 8000u    /* RP2040-E1: watchdog ticks twice per us */
+#define MAX_WATCHDOG_MS 8388u
+#else
 #define BOOT_WATCHDOG_MS 16000u   /* the RP2350 watchdog tops out at 16.7 s */
+#define MAX_WATCHDOG_MS 16777u
+#endif
 #define REBOOT_TAG 0x5EB00700u
 
 /* ---- reboot ---- */
@@ -158,9 +169,14 @@ void __attribute__((used)) frank_hardfault_c(uint32_t *frame) {
     crash_info[2] = frame[5];                         /* LR */
     crash_info[3] = frame[0];
     crash_info[4] = frame[1];
+#if PICO_RP2040
+    /* ARMv6-M has no configurable fault status or fault address registers. */
+    crash_info[5] = crash_info[6] = crash_info[7] = 0;
+#else
     crash_info[5] = *(volatile uint32_t *)0xE000ED28; /* CFSR */
     crash_info[6] = *(volatile uint32_t *)0xE000ED2C; /* HFSR */
     crash_info[7] = *(volatile uint32_t *)0xE000ED38; /* BFAR */
+#endif
     crash_info[8] = get_core_num();
     printf("\n*** HARDFAULT core %u PC=0x%08x LR=0x%08x CFSR=0x%08x BFAR=0x%08x ***\n",
            (unsigned)crash_info[8], (unsigned)crash_info[1], (unsigned)crash_info[2],
@@ -174,16 +190,37 @@ void __attribute__((used)) frank_hardfault_c(uint32_t *frame) {
     for (int i = 0; i < 4; i++) c.r[i] = frame[i];
     c.r12 = frame[4];
     c.cfsr = crash_info[5], c.hfsr = crash_info[6], c.bfar = crash_info[7];
+#if !PICO_RP2040
     c.mmfar = *(volatile uint32_t *)0xE000ED34;
+#endif
     crash_end(&c, 500);
 }
 
+/* Preserve EXC_RETURN in LR: tail-call the C handler with the stacked frame.
+ * Cortex-M0+ cannot encode TST LR,#4, IT or conditional MRS. */
+#if PICO_RP2040
+#define FRANK_EXCEPTION_FRAME(handler) \
+    "mov r0, lr\n" \
+    "movs r1, #4\n" \
+    "tst r0, r1\n" \
+    "beq 1f\n" \
+    "mrs r0, psp\n" \
+    "b 2f\n" \
+    "1: mrs r0, msp\n" \
+    "2: ldr r1, =" #handler "\n" \
+    "bx r1\n" \
+    ".ltorg\n"
+#else
+#define FRANK_EXCEPTION_FRAME(handler) \
+    "tst lr, #4\n" \
+    "ite eq\n" \
+    "mrseq r0, msp\n" \
+    "mrsne r0, psp\n" \
+    "b " #handler "\n"
+#endif
+
 void __attribute__((naked, used)) isr_hardfault(void) {
-    __asm volatile("tst lr, #4\n"
-                   "ite eq\n"
-                   "mrseq r0, msp\n"
-                   "mrsne r0, psp\n"
-                   "b frank_hardfault_c\n");
+    __asm volatile(FRANK_EXCEPTION_FRAME(frank_hardfault_c));
 }
 
 /* ---- boot guard (constructor 101 calls frank_boot_guard) ---- */
@@ -198,7 +235,11 @@ static bool boot_captured;
 static void boot_capture(void) {
     if (boot_captured) return;
     boot_captured = true;
+#if PICO_RP2040
+    boot_chip_reset = vreg_and_chip_reset_hw->chip_reset;
+#else
     boot_chip_reset = powman_hw->chip_reset;
+#endif
     boot_wd_reason = watchdog_hw->reason;
     asked_from = watchdog_hw->scratch[5];
     asked_tag = watchdog_hw->scratch[6];
@@ -229,10 +270,14 @@ void frank_boot_ok(void) {
 
 void frank_report_boot(void) {
     static const struct { uint32_t bit; const char *name; } why[] = {
+#if PICO_RP2040
+        {1u << 20, "debug-port"}, {1u << 16, "RUN pin"}, {1u << 8, "power-on/brown-out"},
+#else
         {1u << 28, "watchdog(rsm)"}, {1u << 27, "hazard-sysresetreq"}, {1u << 26, "glitch"},
         {1u << 25, "swcore-pd"}, {1u << 24, "watchdog(swcore)"}, {1u << 23, "watchdog(powman)"},
         {1u << 22, "watchdog(powman-async)"}, {1u << 21, "rescue"}, {1u << 19, "debug-port"},
         {1u << 18, "RUN pin"}, {1u << 17, "brown-out"}, {1u << 16, "power-on"},
+#endif
     };
     boot_capture();
     static bool crash_taken;
@@ -266,6 +311,9 @@ void frank_report_boot(void) {
 static bool watchdog_on = true;   /* the boot guard started it */
 
 void frank_watchdog_start(uint32_t ms) {
+#if PICO_RP2040
+    if (ms > MAX_WATCHDOG_MS) ms = MAX_WATCHDOG_MS;
+#endif
     watchdog_enable(ms, true);   /* paused while a debugger halts the core */
     watchdog_on = true;
 }
@@ -296,7 +344,21 @@ void frank_crumb_report(void) {
  * sample is kept for safe mode, and from 0.5 s on a ring of them: where a
  * hang goes round, not one point of it. 1 s, so a firmware's watchdog of 2 s
  * or more still lets it record. The same tick, faster, is the profiler. */
+#if PICO_RP2040
+/* Only one TIMER: reserve alarms cooperatively instead of taking the SDK's. */
+static int stall_alarm = -1, prof1_alarm = -1;
+#define FRANK_RECOVERY_TIMER timer_hw
+#define STALL_ALARM stall_alarm
+#define PROF1_ALARM prof1_alarm
+#define STALL_IRQ hardware_alarm_get_irq_num((uint)STALL_ALARM)
+#define PROF1_IRQ hardware_alarm_get_irq_num((uint)PROF1_ALARM)
+#else
+#define FRANK_RECOVERY_TIMER timer1_hw
+#define STALL_ALARM 0
+#define PROF1_ALARM 1
 #define STALL_IRQ TIMER1_IRQ_0
+#define PROF1_IRQ TIMER1_IRQ_1
+#endif
 #define STALL_US  100000u
 #define WATCHDOG_MARGIN_US 300000u   /* 3 ticks of the stall check */
 #define PROF_SAMPLES 4096
@@ -308,16 +370,17 @@ static volatile uint32_t sample_us = STALL_US, sample1_us = 200;
 static uint32_t stall_div, stall_acc;
 
 void __attribute__((used)) __not_in_flash_func(frank_stall_isr_c)(uint32_t *frame) {
-    timer1_hw->intr = 1u;
+    FRANK_RECOVERY_TIMER->intr = 1u << STALL_ALARM;
     /* jittered while profiling: a period locked to the firmware's own timers
      * samples them and nothing else */
     static uint32_t lfsr = 0xACE1u;
     lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u);
-    timer1_hw->alarm[0] = timer1_hw->timerawl + sample_us + ((prof_buf && prof_n < PROF_SAMPLES) ? (lfsr & 63u) : 0u);
+    FRANK_RECOVERY_TIMER->alarm[STALL_ALARM] = FRANK_RECOVERY_TIMER->timerawl + sample_us + ((prof_buf && prof_n < PROF_SAMPLES) ? (lfsr & 63u) : 0u);
     if (prof_buf && prof_n < PROF_SAMPLES) {
         prof_buf[prof_n++] = frame[6];
         if (prof_pairs && prof_n < PROF_SAMPLES) prof_buf[prof_n++] = frame[5];
     }
+#if !PICO_RP2040
     /* The watchdog about to bite: reboot as frank_reboot() does, before it.
      * Its own reset leaves PSRAM in QPI mode, which then answers the boot
      * ROM's flash reads on the shared bus: the chip does not come back, not
@@ -332,6 +395,7 @@ void __attribute__((used)) __not_in_flash_func(frank_stall_isr_c)(uint32_t *fram
         }
         frank_reboot(false);
     }
+#endif
     if (stall_div > 1 && ++stall_acc < stall_div) return;   /* the stall check stays at 100 ms */
     stall_acc = 0;
     if (crumbs[3] != stall_seen_tick) {
@@ -356,51 +420,60 @@ void __attribute__((used)) __not_in_flash_func(frank_stall_isr_c)(uint32_t *fram
 /* in RAM, the handlers too: a stall worth recording is often one where XIP is
  * the trouble (frank check flagged them in flash) */
 static void __attribute__((naked, section(".time_critical.stall_isr"))) stall_isr(void) {
-    __asm volatile("tst lr, #4\n"
-                   "ite eq\n"
-                   "mrseq r0, msp\n"
-                   "mrsne r0, psp\n"
-                   "b frank_stall_isr_c\n");
+    __asm volatile(FRANK_EXCEPTION_FRAME(frank_stall_isr_c));
 }
 
 void __attribute__((used)) __not_in_flash_func(frank_prof1_isr_c)(uint32_t *frame) {
-    timer1_hw->intr = 2u;
+    FRANK_RECOVERY_TIMER->intr = 1u << PROF1_ALARM;
     if (!prof_core1 || !prof_buf || prof_n >= PROF_SAMPLES) return;
     static uint32_t lfsr = 0x1D2Bu;
     lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u);
-    timer1_hw->alarm[1] = timer1_hw->timerawl + sample1_us + (lfsr & 63u);
+    FRANK_RECOVERY_TIMER->alarm[PROF1_ALARM] = FRANK_RECOVERY_TIMER->timerawl + sample1_us + (lfsr & 63u);
     prof_buf[prof_n++] = frame[6];
     if (prof_pairs && prof_n < PROF_SAMPLES) prof_buf[prof_n++] = frame[5];
 }
 
 static void __attribute__((naked, section(".time_critical.prof1_isr"))) prof1_isr(void) {
-    __asm volatile("tst lr, #4\n"
-                   "ite eq\n"
-                   "mrseq r0, msp\n"
-                   "mrsne r0, psp\n"
-                   "b frank_prof1_isr_c\n");
+    __asm volatile(FRANK_EXCEPTION_FRAME(frank_prof1_isr_c));
 }
 
 void frank_stall_watch_start(void) {
     stall_pc[0] = 0;
     stall_seen_tick = crumbs[3];
+#if PICO_RP2040
+    if (stall_alarm < 0) stall_alarm = hardware_alarm_claim_unused(false);
+    if (stall_alarm < 0) {
+        printf("stall watcher: no free timer alarm\n");
+        return;
+    }
+#endif
     irq_set_exclusive_handler(STALL_IRQ, stall_isr);
     irq_set_priority(STALL_IRQ, 0x40);
-    timer1_hw->alarm[0] = timer1_hw->timerawl + STALL_US;
-    timer1_hw->inte |= 1u;
+    FRANK_RECOVERY_TIMER->alarm[STALL_ALARM] = FRANK_RECOVERY_TIMER->timerawl + STALL_US;
+    hw_set_bits(&FRANK_RECOVERY_TIMER->inte, 1u << STALL_ALARM);
     irq_set_enabled(STALL_IRQ, true);
 }
 
 void frank_prof_core1_init(void) {
-    irq_set_exclusive_handler(TIMER1_IRQ_1, prof1_isr);
-    irq_set_priority(TIMER1_IRQ_1, 0x40);
-    timer1_hw->inte |= 2u;
-    irq_set_enabled(TIMER1_IRQ_1, true);
+#if PICO_RP2040
+    if (prof1_alarm < 0) prof1_alarm = hardware_alarm_claim_unused(false);
+    if (prof1_alarm < 0) return;
+#endif
+    irq_set_exclusive_handler(PROF1_IRQ, prof1_isr);
+    irq_set_priority(PROF1_IRQ, 0x40);
+    hw_set_bits(&FRANK_RECOVERY_TIMER->inte, 1u << PROF1_ALARM);
+    irq_set_enabled(PROF1_IRQ, true);
 }
 
 void frank_prof_pairs(bool on) { prof_pairs = on; }
 
 void frank_prof_start(uint32_t us) {
+#if PICO_RP2040
+    if (stall_alarm < 0) {
+        printf("profiling: no free timer alarm\n");
+        return;
+    }
+#endif
     if (!prof_buf) prof_buf = (uint32_t *)frank_sram_malloc(PROF_SAMPLES * sizeof(uint32_t));
     if (!prof_buf) prof_buf = (uint32_t *)frank_psram_malloc(PROF_SAMPLES * sizeof(uint32_t));
     if (!prof_buf) {
@@ -415,12 +488,18 @@ void frank_prof_start(uint32_t us) {
 }
 
 void frank_prof_start_core1(uint32_t us) {
+#if PICO_RP2040
+    if (prof1_alarm < 0 || stall_alarm < 0) {
+        printf("core 1 profiling: no free timer alarm\n");
+        return;
+    }
+#endif
     frank_prof_start(us);
     sample_us = STALL_US;   /* core 0 keeps its plain stall watch */
     stall_div = 0;
     sample1_us = us;
     prof_core1 = true;
-    timer1_hw->alarm[1] = timer1_hw->timerawl + us;
+    FRANK_RECOVERY_TIMER->alarm[PROF1_ALARM] = FRANK_RECOVERY_TIMER->timerawl + us;
 }
 
 bool frank_prof_dump_if_done(void) {
@@ -474,7 +553,11 @@ void frank_safe_mode_if_hung(void) {
 /* ---- core 1 ---- */
 
 #ifndef FRANK_CORE1_STACK
+#if PICO_RP2040
+#define FRANK_CORE1_STACK (8 * 1024)
+#else
 #define FRANK_CORE1_STACK (16 * 1024)
+#endif
 #endif
 static uint32_t core1_stack[FRANK_CORE1_STACK / 4];
 
@@ -490,9 +573,11 @@ unsigned frank_core1_stack_used(void) {
 }
 
 void frank_cyccnt_enable(void) {
+#if !PICO_RP2040
     *(volatile uint32_t *)0xE000EDFC |= (1u << 24);   /* DEMCR.TRCENA */
     *(volatile uint32_t *)0xE0001004 = 0;             /* CYCCNT */
     *(volatile uint32_t *)0xE0001000 |= 1u;           /* DWT_CTRL.CYCCNTENA */
+#endif
 }
 
 /* ---- the USB host task, bounded ---- */

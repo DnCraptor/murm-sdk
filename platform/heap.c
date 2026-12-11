@@ -44,16 +44,23 @@ extern size_t mspace_usable_size(const void *ptr);
 
 extern uint8_t end[];          /* end of .bss */
 extern uint8_t __HeapLimit[];  /* end of the RAM region */
+#if !PICO_RP2040
 extern uint8_t __psram_heap_start__[];
+static uintptr_t psram_end;
+#endif
 
 static mspace sram_msp, psram_msp;
 static size_t sram_size, sram_used, sram_peak;
 static size_t psram_size, psram_used, psram_peak;
-static uintptr_t psram_end;
 
 static inline bool is_psram(const void *p) {
+#if PICO_RP2040
+    (void)p;
+    return false;
+#else
     uintptr_t a = (uintptr_t)p;
     return a >= FRANK_PSRAM_BASE && a < FRANK_PSRAM_BASE + (16u << 20);
+#endif
 }
 
 static void sram_init(void) {
@@ -65,12 +72,16 @@ static void sram_init(void) {
 /* after frank_psram_init() */
 void frank_heap_init(size_t psram_bytes) {
     if (!sram_msp) sram_init();
+#if PICO_RP2040
+    (void)psram_bytes;
+#else
     if (!psram_bytes || psram_msp) return;   /* once: a run-time board adds it after detection */
     uintptr_t pb = ((uintptr_t)__psram_heap_start__ + 4095) & ~(uintptr_t)4095;
     psram_end = FRANK_PSRAM_BASE + psram_bytes;
     if (pb + 64 * 1024 > psram_end) return;
     psram_size = psram_end - pb;
     psram_msp = create_mspace_with_base((void *)pb, psram_size, 0);
+#endif
 }
 
 void frank_heap_report(void) {
@@ -113,11 +124,15 @@ void *frank_sram_malloc(size_t n) { return LOCKED(sram_nl(n)); }
 /* a run-time board, after detection: under the lock, as the other core may
  * be allocating already */
 void frank_heap_add_psram(size_t bytes) {
+#if PICO_RP2040
+    (void)bytes;
+#else
     extern void frank_heap_note_psram(size_t bytes);
     lock();
     frank_heap_init(bytes);
     unlock();
     frank_heap_note_psram(bytes);
+#endif
 }
 void *frank_psram_malloc(size_t n) { return LOCKED(psram_nl(n)); }
 

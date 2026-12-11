@@ -45,6 +45,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {board: M1P1, example: hello, opts: ""}   # RP2040 platform bring-up
           - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
           - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2P2, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}

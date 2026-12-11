@@ -77,10 +77,10 @@ void __attribute__((noreturn)) frank_reboot_clean(bool bootsel);
 
 /* ---- hang recovery ---- */
 
-/* The hardware watchdog (at most 16.7 s). frank_init() starts it at 16 s for
- * the boot; the firmware sets its own period and feeds it from the main loop.
- * After a watchdog reboot the next boot runs safe mode: it prints where the
- * firmware hung (crumb, the stall watcher's PCs) for 8 s, then BOOTSEL. */
+/* Hardware watchdog: up to 16.7 s on RP2350, 8.388 s on RP2040.
+ * Boot guard starts it at 16 s / 8 s respectively; the firmware sets its own
+ * period and feeds it from the main loop. After a watchdog reboot the next
+ * boot runs safe mode: prints the crumb and captured PCs for 8 s, then BOOTSEL. */
 void frank_watchdog_start(uint32_t ms);
 void frank_watchdog_feed(void);
 /* Where the firmware is: a stage number of the firmware's own and an argument.
@@ -112,15 +112,20 @@ bool frank_crash_screen(const frank_crash_t *c, int seconds_left);
 
 /* ---- core 1 ---- */
 
-/* Core 1 on a stack in main RAM (FRANK_CORE1_STACK, 16 KB): SCRATCH_X is left
- * to time-critical code. */
+/* Core 1 on a stack in main RAM (FRANK_CORE1_STACK, default 16 KB on RP2350,
+ * 8 KB on RP2040): SCRATCH_X is left to time-critical code. */
 void frank_launch_core1(void (*entry)(void));
 unsigned frank_core1_stack_used(void);
 
 /* ---- profiling ---- */
 
 void frank_cyccnt_enable(void);
+#if PICO_RP2040
+/* Cortex-M0+ has no DWT cycle counter. Use the timer for time measurements. */
+static inline uint32_t frank_cyccnt(void) { return 0; }
+#else
 static inline uint32_t frank_cyccnt(void) { return *(volatile uint32_t *)0xE0001004; }
+#endif
 /* 4096 samples of core 0's PC every `us` (jittered), then printed between
  * "PROF BEGIN n" and "PROF END" by frank_prof_dump_if_done() (tools/prof.py). */
 void frank_prof_start(uint32_t us);

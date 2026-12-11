@@ -14,16 +14,27 @@ string(STRIP "${FRANK_SDK_VERSION}" FRANK_SDK_VERSION)
 # ---- the platform: clocks, PSRAM, heap, console, reboot, hang recovery ----
 add_library(frank_platform INTERFACE)
 target_sources(frank_platform INTERFACE
-    ${FRANK_SDK_DIR}/platform/clocks.c
     ${FRANK_SDK_DIR}/platform/console.c
-    ${FRANK_SDK_DIR}/platform/flash_config.c
     ${FRANK_SDK_DIR}/platform/heap.c
     ${FRANK_SDK_DIR}/platform/init.c
-    ${FRANK_SDK_DIR}/platform/psram.c
     ${FRANK_SDK_DIR}/platform/recovery.c
     ${FRANK_SDK_DIR}/platform/dlmalloc_frank.c
     ${FRANK_SDK_DIR}/platform/test_pins.c
 )
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    target_sources(frank_platform INTERFACE
+        ${FRANK_SDK_DIR}/platform/clocks_rp2040.c
+        ${FRANK_SDK_DIR}/platform/psram_none.c
+    )
+    target_link_libraries(frank_platform INTERFACE hardware_timer)
+else()
+    target_sources(frank_platform INTERFACE
+        ${FRANK_SDK_DIR}/platform/clocks.c
+        ${FRANK_SDK_DIR}/platform/flash_config.c
+        ${FRANK_SDK_DIR}/platform/psram.c
+    )
+    target_link_libraries(frank_platform INTERFACE hardware_xip_cache)
+endif()
 target_include_directories(frank_platform INTERFACE
     ${FRANK_SDK_DIR}/platform/include
     ${FRANK_SDK_DIR}/platform
@@ -35,7 +46,6 @@ target_link_libraries(frank_platform INTERFACE
     hardware_flash
     hardware_vreg
     hardware_watchdog
-    hardware_xip_cache
 )
 target_compile_definitions(frank_platform INTERFACE
     FRANK_SDK_VERSION="${FRANK_SDK_VERSION}"
@@ -61,7 +71,7 @@ if(FRANK_VIDEO_OUT STREQUAL "vga")
     # time-dithered colour; pio: any pin base (M1's GPIO6), the Murmulator's
     # 2-bit ladder with a 2-pixel dither. The default: hstx where the ladder
     # is on GPIO12-19.
-    if(FRANK_BOARD_VGA_BASE STREQUAL "12")
+    if(FRANK_BOARD_VGA_BASE STREQUAL "12" AND NOT FRANK_BOARD_MCU STREQUAL "rp2040")
         set(_vga_default hstx)
     else()
         set(_vga_default pio)
@@ -69,6 +79,9 @@ if(FRANK_VIDEO_OUT STREQUAL "vga")
     set(FRANK_VGA_BACKEND "${_vga_default}" CACHE STRING "VGA back-end: hstx (DispHSTX) or pio")
     set_property(CACHE FRANK_VGA_BACKEND PROPERTY STRINGS hstx pio)
     if(FRANK_VGA_BACKEND STREQUAL "hstx")
+        if(FRANK_BOARD_MCU STREQUAL "rp2040")
+            message(FATAL_ERROR "frank-sdk: RP2040 has no HSTX; use FRANK_VGA_BACKEND=pio")
+        endif()
         set(_dh ${FRANK_SDK_DIR}/drivers/video/disphstx)
         # disphstx.c #includes the library's other C files (a unity build)
         target_sources(frank_video INTERFACE ${_dh}/disphstx.c ${_dh}/disphstx_vga_m33.S ${_dh}/disphstx_dvi_m33.S)
@@ -223,7 +236,11 @@ function(frank_firmware target)
     else()
         target_compile_definitions(${target} PRIVATE FRANK_RUNTIME_BOARD=0)
     endif()
-    pico_set_linker_script(${target} ${FRANK_SDK_DIR}/ld/memmap_frank.ld)
+    if(FRANK_BOARD_MCU STREQUAL "rp2040")
+        pico_set_linker_script(${target} ${FRANK_SDK_DIR}/ld/memmap_frank_rp2040.ld)
+    else()
+        pico_set_linker_script(${target} ${FRANK_SDK_DIR}/ld/memmap_frank.ld)
+    endif()
     target_link_options(${target} PRIVATE
         -Wl,--wrap=panic
         -Wl,--wrap=__cxa_allocate_exception
@@ -250,6 +267,29 @@ endfunction()
 # frank_firmware() sets the plain script; call this after it.
 function(frank_linker_script target)
     cmake_parse_arguments(LS "" "STACK_KB;LAUNCHER_KB" "BSS_OVERLAY" ${ARGN})
+    if(FRANK_BOARD_MCU STREQUAL "rp2040")
+        if(LS_LAUNCHER_KB OR LS_BSS_OVERLAY)
+            message(FATAL_ERROR "frank_linker_script: RP2040 LAUNCHER_KB and BSS_OVERLAY are not ported yet")
+        endif()
+        if(NOT LS_STACK_KB)
+            set(LS_STACK_KB 8)
+        endif()
+        if(NOT LS_STACK_KB MATCHES "^(4|8|16|32|64)$")
+            message(FATAL_ERROR "frank_linker_script: STACK_KB must be 4, 8, 16, 32 or 64")
+        endif()
+        file(READ ${FRANK_SDK_DIR}/ld/memmap_frank_rp2040.ld _ld)
+        math(EXPR _origin "0x20040000 - ${LS_STACK_KB} * 1024" OUTPUT_FORMAT HEXADECIMAL)
+        string(FIND "${_ld}" "ORIGIN = 0x2003e000, LENGTH = 8k - 256" _at)
+        if(_at LESS 0)
+            message(FATAL_ERROR "frank_linker_script: RP2040 STACK_RAM layout changed")
+        endif()
+        string(REPLACE "LENGTH = 256k - 8k" "LENGTH = 256k - ${LS_STACK_KB}k" _ld "${_ld}")
+        string(REPLACE "ORIGIN = 0x2003e000, LENGTH = 8k - 256" "ORIGIN = ${_origin}, LENGTH = ${LS_STACK_KB}k - 256" _ld "${_ld}")
+        set(_out ${CMAKE_CURRENT_BINARY_DIR}/${target}_memmap_frank.ld)
+        file(WRITE ${_out} "${_ld}")
+        pico_set_linker_script(${target} ${_out})
+        return()
+    endif()
     if(NOT LS_STACK_KB)
         set(LS_STACK_KB 32)
     endif()
@@ -427,7 +467,10 @@ elseif(FRANK_BOARD_SD_MODE STREQUAL "spi")
     target_sources(frank_storage INTERFACE ${FRANK_SDK_DIR}/drivers/storage/sd_spi/sdcard.c)
 endif()
 target_link_libraries(frank_storage INTERFACE frank_platform hardware_spi hardware_pio hardware_dma hardware_gpio
-    hardware_flash hardware_xip_cache)
+    hardware_flash)
+if(NOT FRANK_BOARD_MCU STREQUAL "rp2040")
+    target_link_libraries(frank_storage INTERFACE hardware_xip_cache)
+endif()
 
 # ---- audio: I2S (+ TLV320), PWM or HDMI (frank/audio.h) ----
 add_library(frank_audio INTERFACE)
