@@ -19,7 +19,9 @@ console:
   uart: {inst: 0, tx: 0, rx: 1}
 usb: {native: host}
 video:
-  hdmi: {backend: pio, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+  # Olimex PICO-PC: D2 precedes D1 (pico-gameboy's PICO_PC serializer).
+  hdmi: {backend: pio, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true,
+         pairs: [CK-, D0-, D2-, D1-]}
   vga: {base: 12}
 sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 22}
 audio:

@@ -46,6 +46,7 @@
 #include "hardware/timer.h"
 #include "pico.h"
 #include "../pio_video_compat.h"
+#include "../hdmi_lane_order.h"
 
 #ifndef FRANK_PIO_VIDEO
 #error "hdmi_murm: the board names no PIO for video (boards/<id>.yaml pio.video)"
@@ -87,7 +88,7 @@
 #define CTL_10 0x154 /* 0b0101010100 */
 #define CTL_11 0x2AB /* 0b1010101011 */
 
-#if FRANK_VIDEO_HDMI_HAS_PAIRS
+#if !FRANK_TMDS_SIDESET
 #define PINS8 1
 #define ENTRY_WORDS 5
 #define ENTRY_SHIFT 5
@@ -169,6 +170,9 @@ static void ser8(uint8_t *out, const uint16_t sym[3]) {
 /* murm386's get_ser_diff_data: a pixel's 10 bit times on the 6 data pins, 5
  * to a word (30 bits, the output machine's autopull) */
 static uint64_t ser6(const uint16_t dataR, const uint16_t dataG, const uint16_t dataB) {
+#if FRANK_VIDEO_HDMI_HAS_PAIRS
+    return frank_tmds_ser_lane(dataB, 0) | frank_tmds_ser_lane(dataG, 1) | frank_tmds_ser_lane(dataR, 2);
+#else
     uint64_t out64 = 0;
     for (int i = 0; i < 10; i++) {
         out64 <<= 6;
@@ -190,6 +194,7 @@ static uint64_t ser6(const uint16_t dataR, const uint16_t dataG, const uint16_t 
         out64 |= d6;
     }
     return out64;
+#endif
 }
 #endif
 
@@ -408,8 +413,8 @@ void hdmi_murm_init(void) {
 #else
     /* the output: a pixel in 10 bit times on the 3 data pairs, the clock by side-set */
     static const uint16_t video_instr[] = {
-        0x7006, 0x7006, 0x7006, 0x7006, 0x7006, /* out pins, 6  side 2 */
-        0x6806, 0x6806, 0x6806, 0x6806, 0x6806, /* out pins, 6  side 1 */
+        FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH, FRANK_TMDS_CLK_HIGH,
+        FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW, FRANK_TMDS_CLK_LOW,
     };
     static const struct pio_program video_program = {.instructions = video_instr, .length = 10, .origin = -1};
 #endif

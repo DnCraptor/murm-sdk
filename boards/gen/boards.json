@@ -2316,6 +2316,12 @@
     "clk": 12,
     "data": 14,
     "invert_pairs": true,
+    "pairs": [
+     "CK-",
+     "D0-",
+     "D2-",
+     "D1-"
+    ],
     "rgb_not_bgr": true
    },
    "vga": {
@@ -2499,6 +2505,12 @@
     "clk": 12,
     "data": 14,
     "invert_pairs": true,
+    "pairs": [
+     "CK-",
+     "D0-",
+     "D2-",
+     "D1-"
+    ],
     "rgb_not_bgr": true
    },
    "vga": {
