@@ -154,6 +154,30 @@ static bool ps2_kbd_seen;
 static uint32_t ps2_held[8];   /* the keys down now, by HID usage */
 #endif
 
+#ifndef FRANK_INPUT_DEL_DVI_MS
+#define FRANK_INPUT_DEL_DVI_MS 6000
+#endif
+extern void frank_video_force_dvi(void) __attribute__((weak));
+extern bool frank_video_dvi_forced(void) __attribute__((weak));
+
+/* DEL held in the first seconds after boot: plain DVI (frank/video.h). A USB
+ * keyboard behind a hub enumerates late; its first report counts. */
+static void del_dvi_watch(void) {
+#if FRANK_INPUT_DEL_DVI_MS
+    static bool done;
+    if (done || !frank_video_force_dvi) return;
+    if (to_ms_since_boot(get_absolute_time()) > FRANK_INPUT_DEL_DVI_MS) {
+        done = true;
+        return;
+    }
+    if (!frank_input_key_held(0x4C) && !frank_input_key_held(0x63)) return;   /* Delete, keypad Delete */
+    done = true;
+    if (frank_video_dvi_forced && frank_video_dvi_forced()) return;
+    frank_video_force_dvi();
+    printf("input: DEL held at power-on: DVI this boot\n");
+#endif
+}
+
 void frank_input_poll(void) {
 #if FRANK_USB_HOST
     frank_usb_poll(usbhid_task);
@@ -189,6 +213,7 @@ void frank_input_poll(void) {
         if (!nes_pending && now - nes_t >= 4000) { nespad_read_start(); nes_t = now; nes_pending = true; }
     }
 #endif
+    del_dvi_watch();
 }
 
 bool frank_input_key(frank_key_t *ev) {

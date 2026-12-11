@@ -107,8 +107,10 @@ static uint16_t isl_slot[2][ISLAND_ENTRIES] __attribute__((section(".scratch_y.h
 static uint16_t head_dvi[2][8] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t isl_dvi[2][ISLAND_ENTRIES] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t rest_active_dvi[54] __attribute__((section(".scratch_y.hdmi")));
-static volatile bool dvi_only;
-static bool dvi_now;
+/* DVI until asked for HDMI (frank_audio_init with the sound on HDMI, or
+ * hdmi_pio_set_dvi(false)): every monitor shows it, DVI ones too */
+static volatile bool dvi_only = true;
+static bool dvi_now = true;
 static uint16_t rest_active[54] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t rest_blank[2][54] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t blank_px[2] __attribute__((section(".scratch_y.hdmi")));

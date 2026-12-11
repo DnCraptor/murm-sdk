@@ -55,7 +55,10 @@ typedef struct {
 } frank_key_t;
 
 void frank_input_init(void);
-/* From the main loop (core 0), every pass or frame. */
+/* From the main loop (core 0), every pass or frame. In the first
+ * FRANK_INPUT_DEL_DVI_MS after boot (6 s; 0: off), DEL or keypad DEL held
+ * on any keyboard calls frank_video_force_dvi(): the picture back to plain
+ * DVI for a monitor that shows nothing since the sound was set to HDMI. */
 void frank_input_poll(void);
 
 /* The next key event; false when none is queued. */

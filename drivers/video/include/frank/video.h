@@ -79,14 +79,19 @@ void frank_video_set_vsync_callback(void (*fn)(void));
 /* 256 RGB triplets, `stride` bytes apart; shown from the next vertical blank */
 void frank_video_set_palette(const uint8_t *rgb, int stride);
 /* DVI: no HDMI data islands, preambles or guard bands, so no sound over HDMI
- * (for sinks that refuse the packets); the timing unchanged. Default false:
- * HDMI with audio and info frames. Any time: taken from the next frame.
+ * (for sinks that refuse the packets); the timing unchanged. Default true:
+ * the picture starts as DVI, which every monitor shows; false is HDMI with
+ * audio and info frames. Any time: taken from the next frame.
  * frank_audio_init sets it: HDMI only while the sound goes to HDMI. A
- * FRANK_HDMI_DVI build is DVI whatever is asked. */
+ * firmware that feeds HDMI sound without frank_audio_init asks for HDMI
+ * itself. A FRANK_HDMI_DVI build is DVI whatever is asked. */
 void frank_video_set_dvi(bool dvi);
 /* DVI for the rest of this boot, whatever frank_video_set_dvi asks, and no
  * HDMI sound (frank_audio_available(FRANK_AUDIO_HDMI) false): for a key held
- * at power-on when the sink shows nothing (FRANK Apple: DEL). Any time. */
+ * at power-on when the sink shows nothing. Any time. frank_input_poll calls
+ * it for DEL held in the first seconds after boot (frank/input.h); a
+ * firmware with an HDMI sound setting puts it back to its default when it
+ * finds frank_video_dvi_forced(), so the next boots start in DVI too. */
 void frank_video_force_dvi(void);
 /* forced (or a FRANK_HDMI_DVI build) */
 bool frank_video_dvi_forced(void);

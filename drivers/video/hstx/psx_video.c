@@ -163,9 +163,11 @@ static volatile bool stop_req, stopped, started;
 
 // DVI mode: when true, disables all HDMI Data Islands (pure DVI output, no audio)
 // Some monitors have trouble syncing with HDMI Data Islands
-static bool dvi_mode = false; // Default to HDMI mode (full features with audio)
+/* frank-sdk: DVI until asked for HDMI (frank_audio_init with the sound on
+ * HDMI, or psxv_set_dvi_mode(false)): every monitor shows it, DVI ones too */
+static bool dvi_mode = true;
 /* frank-sdk: asked for, taken at the top of a frame (or at once before the start) */
-static volatile bool dvi_req;
+static volatile bool dvi_req = true;
 
 static uint16_t blank_line[MODE_MAX_H_ACTIVE] __attribute__((aligned(4)));
 static psxv_line_t next_line;

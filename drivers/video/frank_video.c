@@ -423,7 +423,7 @@ void frank_video_init(void) {
     psxv_set_vsync_callback(on_vsync);
     psxv_set_audio_sample_rate(44100);
     hstx_di_queue_set_audio_source(audio_src);
-    psxv_set_dvi_mode(FRANK_VIDEO_DVI);
+    psxv_set_dvi_mode(true);   /* DVI until the sound goes to HDMI (frank_audio_init) */
 }
 
 void frank_video_set_vsync_callback(void (*fn)(void)) { vsync_fn = fn; }
@@ -476,7 +476,7 @@ void frank_video_init(void) {
     psxv_init();
     hdmi_pio_set_row_callback(on_row);
     hdmi_pio_set_audio_source(audio_src);
-    hdmi_pio_set_dvi(FRANK_VIDEO_DVI);
+    hdmi_pio_set_dvi(true);    /* DVI until the sound goes to HDMI (frank_audio_init) */
     extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
     frank_console_add("video", cmd_video, "the HDMI counters: frames, the line IRQ's time");
 }
