@@ -21,6 +21,7 @@
 #include "hardware/pio.h"
 #include "pico/stdlib.h"
 #include "stdlib.h"
+#include "../pio_video_compat.h"
 #pragma GCC optimize("Ofast")
 uint8_t* text_buffer = NULL;
 
@@ -30,6 +31,7 @@ uint8_t* text_buffer = NULL;
 static const uint8_t *(*tv_row_fn)(uint32_t row);
 static void (*tv_vsync_fn)(void);
 volatile uint32_t tv_fields;
+volatile uint32_t tv_irq_max_us, tv_irq_overruns, tv_fifo_stalls;
 #ifndef TV_BORDER_INDEX
 #define TV_BORDER_INDEX 200
 #endif
@@ -1136,25 +1138,46 @@ static bool __time_critical_func(video_timer_callbackTV)(repeating_timer_t* rt) 
 #include "hardware/timer.h"
 #include "hardware/irq.h"
 
+#if PICO_RP2040
+/* TIMER is shared with the SDK alarm pool and frank recovery/profiling. */
+static uint tv_hw_alarm;
+#else
 #ifndef TV_HW_ALARM_NUM
 #define TV_HW_ALARM_NUM 2   /* alarm 0 is used by the SDK default pool */
+#endif
+#define tv_hw_alarm TV_HW_ALARM_NUM
 #endif
 
 static uint32_t tv_alarm_interval_us = 33;
 
 static void __not_in_flash_func(tv_alarm_irq_handler)(void) {
-    timer_hw->intr = 1u << TV_HW_ALARM_NUM;
-    timer_hw->alarm[TV_HW_ALARM_NUM] = timer_hw->timerawl + tv_alarm_interval_us;
+    const uint32_t t0 = timer_hw->timerawl;
+    timer_hw->intr = 1u << tv_hw_alarm;
+    timer_hw->alarm[tv_hw_alarm] = t0 + tv_alarm_interval_us;
     video_timer_callbackTV(NULL);
+    const uint32_t dt = timer_hw->timerawl - t0;
+    if (dt > tv_irq_max_us) tv_irq_max_us = dt;
+    if (dt >= tv_alarm_interval_us && tv_fields) tv_irq_overruns++;
+    const uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + SM_video);
+    if (PIO_VIDEO->fdebug & stall) {
+        PIO_VIDEO->fdebug = stall;
+        if (tv_fields) tv_fifo_stalls++;
+    }
 }
 
 static void tv_alarm_init(uint32_t interval_us) {
     tv_alarm_interval_us = interval_us;
-    uint irq_num = TIMER0_IRQ_0 + TV_HW_ALARM_NUM;
-    hw_set_bits(&timer_hw->inte, 1u << TV_HW_ALARM_NUM);
+#if PICO_RP2040
+    tv_hw_alarm = (uint)hardware_alarm_claim_unused(true);
+    uint irq_num = hardware_alarm_get_irq_num(tv_hw_alarm);
+#else
+    uint irq_num = TIMER0_IRQ_0 + tv_hw_alarm;
+#endif
+    timer_hw->intr = 1u << tv_hw_alarm;
+    hw_set_bits(&timer_hw->inte, 1u << tv_hw_alarm);
     irq_set_exclusive_handler(irq_num, tv_alarm_irq_handler);
     irq_set_enabled(irq_num, true);
-    timer_hw->alarm[TV_HW_ALARM_NUM] = timer_hw->timerawl + interval_us;
+    timer_hw->alarm[tv_hw_alarm] = timer_hw->timerawl + interval_us;
 }
 
 void graphics_set_buffer(uint8_t* buffer, const uint16_t width, const uint16_t height) {
@@ -1210,6 +1233,7 @@ void graphics_init() {
 
     //основной рабочий канал
     dma_channel_config cfg_dma = dma_channel_get_default_config(dma_chan);
+    frank_pio_video_dma_priority(&cfg_dma);
     channel_config_set_transfer_data_size(&cfg_dma, DMA_SIZE_8);
     channel_config_set_chain_to(&cfg_dma, dma_chan_ctrl2); // chain to other channel
 
@@ -1241,6 +1265,7 @@ void graphics_init() {
 
     //контрольный канал для основного(адрес чтения)
     cfg_dma = dma_channel_get_default_config(dma_chan_ctrl);
+    frank_pio_video_dma_priority(&cfg_dma);
     channel_config_set_transfer_data_size(&cfg_dma, DMA_SIZE_32);
     channel_config_set_chain_to(&cfg_dma, dma_chan); // chain to other channel
 
@@ -1262,6 +1287,7 @@ void graphics_init() {
 
     //контрольный канал для основного(количество транзакций)
     cfg_dma = dma_channel_get_default_config(dma_chan_ctrl2);
+    frank_pio_video_dma_priority(&cfg_dma);
     channel_config_set_transfer_data_size(&cfg_dma, DMA_SIZE_32);
     channel_config_set_chain_to(&cfg_dma, dma_chan_ctrl); // chain to other channel
 
@@ -1269,6 +1295,15 @@ void graphics_init() {
     channel_config_set_write_increment(&cfg_dma, false);
     channel_config_set_ring(&cfg_dma,false, 2 + N_LINE_BUF_log2);
 
+#if PICO_RP2040
+    /* Until the encoder fills the ring, DMA must read SRAM, not address 0. */
+    for (int i = 0; i < N_LINE_BUF; i++) {
+        memset(lines_buf[i], video_mode.LVL_BLACK_TMPL, video_mode.H_len);
+        memset(lines_buf[i], video_mode.SYNC_TMPL, video_mode.sync_size);
+    }
+    for (int i = 0; i < N_LINE_BUF * 2; i++)
+        rd_addr_DMA_CTRL[i] = (uint32_t)&lines_buf[(i + 1) % N_LINE_BUF];
+#endif
     for (int i = 0; i < N_LINE_BUF * 2; i++) {
         transfer_count_DMA_CTRL[i] = video_mode.H_len / 1;
     }
@@ -1284,7 +1319,9 @@ void graphics_init() {
     );
 
 
+#if !PICO_RP2040
     dma_start_channel_mask((1u << dma_chan_ctrl2));
+#endif
 
     /* Direct hardware-alarm IRQ instead of alarm_pool_add_repeating_timer_us.
      *
@@ -1299,7 +1336,9 @@ void graphics_init() {
      * alarm and calls video_timer_callbackTV directly — zero flash
      * fetches per IRQ.
      */
+#if !PICO_RP2040
     tv_alarm_init(1000000u / 30000u);
+#endif
     // graphics_get_default_modeTV();
     graphics_set_modeTV(tv_out_mode);
     // FIXME сделать конфигурацию пользователем
@@ -1320,6 +1359,16 @@ void graphics_init() {
     graphics_set_palette(214, RGB888(0xF3, 0xF3, 0x4E)); //yellow
     graphics_set_palette(215, RGB888(0xFF, 0xFF, 0xFF)); //white
 };
+
+#if PICO_RP2040
+/* Called on core 1 after the mode and palette are ready. */
+void tv_start_scanout(void) {
+    frank_pio_video_bus_priority();
+    PIO_VIDEO->fdebug = 1u << (PIO_FDEBUG_TXSTALL_LSB + SM_video);
+    dma_start_channel_mask(1u << dma_chan_ctrl2);
+    tv_alarm_init(1000000u / 30000u);
+}
+#endif
 
 void graphics_set_textbuffer(uint8_t* buffer) {
     text_buffer = buffer;

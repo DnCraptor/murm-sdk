@@ -3,12 +3,12 @@
 The four RP2040 boards use the existing PIO/DMA back-ends. There is no HSTX.
 Hardware validation is pending; start at the board default 252 MHz / 1.30 V.
 
-| Target | File prefix | PIO HDMI | PIO DVI (murm) | PIO VGA |
-|---|---|---|---|---|
-| M1P1 | `m1p1-` | yes | yes | yes |
-| M2P1 | `m2p1-` | yes | yes | yes |
-| PCP1 | `PCp1-` | yes | yes | yes |
-| Z0P1 | `z0p1-` | yes | yes | no analog VGA pinout |
+| Target | File prefix | PIO HDMI | PIO DVI (murm) | PIO VGA | Composite |
+|---|---|---|---|---|---|
+| M1P1 | `m1p1-` | yes | yes | yes | no pinout |
+| M2P1 | `m2p1-` | yes | yes | yes | PAL / NTSC |
+| PCP1 | `PCp1-` | yes | yes | yes | no pinout |
+| Z0P1 | `z0p1-` | yes | yes | no analog VGA pinout | no pinout |
 
 Use a separate build directory per board/back-end, for example:
 
@@ -41,5 +41,8 @@ in SRAM and do not disable interrupts on the video core while scan-out runs.
 For full HDMI and murm, clk_sys must be at least 252 MHz and a multiple of
 126 MHz; only 252 MHz is the initial bring-up target. A 640x480 byte-per-pixel
 framebuffer will not fit in RP2040 SRAM: use a row callback for hi-res mode.
-The `murm` back-end remains 320x240 only. Composite, sound on analog pins,
-input, and the launcher are separate porting steps.
+The `murm` back-end remains 320x240 only. Composite on M2P1 uses one SM,
+three DMA channels and a claimed hardware timer alarm. Its existing encoder
+is unmodified; 252 MHz throughput still needs hardware validation. RP2350's
+504 MHz restriction is retained. See [the UAT matrix](rp2040-uat.md).
+Sound on analog pins, input, and the launcher are separate porting steps.

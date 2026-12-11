@@ -109,8 +109,19 @@ int main(void) {
     frank_video_init();
     make_palette();
     frank_video_set_row_callback(row);
+#if FRANK_VIDEO_OUT_COMPOSITE
+#if FRANK_TEST_COMPOSITE_PAL
+    frank_video_set_composite_pal(true);
+    const char *tv_system = "PAL";
+#else
+    const char *tv_system = "NTSC";
+#endif
+    frank_launch_core1(core1_main);
+    printf("video: composite %s, 320x240 source\n", tv_system);
+#else
     frank_launch_core1(core1_main);
     printf("video: %s back-end, 320x240 at 640x480@60\n", frank_video_backend());
+#endif
 
     frank_watchdog_start(2000);
     frank_boot_ok();

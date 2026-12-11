@@ -236,7 +236,7 @@ static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK
 
 #elif FRANK_VIDEO_OUT_COMPOSITE
 /* ================= composite PAL/NTSC: frank-test's tv-software, PIO ================= */
-#if FRANK_CPU_MHZ < 504
+#if !PICO_RP2040 && FRANK_CPU_MHZ < 504
 #error "frank-sdk composite: clk_sys 504 MHz only (docs/gotchas/composite-504-only.md)"
 #endif
 #include "tv_rename.h"   /* the driver's graphics_* are tv_graphics_* */
@@ -250,7 +250,16 @@ static void apply_palette(void) {
     for (int i = 0; i < 256; i++)
         graphics_set_palette((uint8_t)i, (uint32_t)pal_rgb[i * 3] << 16 | (uint32_t)pal_rgb[i * 3 + 1] << 8 | pal_rgb[i * 3 + 2]);
 }
-void frank_video_init(void) {}   /* the output starts with frank_video_start(), on its core */
+static void cmd_video(const char *args) {
+    (void)args;
+    printf("video: composite %s, %lu fields, %lu FIFO stalls, timer IRQ %lu us max, %lu overruns\n",
+           tv_pal ? "PAL" : "NTSC", (unsigned long)tv_fields,
+           (unsigned long)tv_fifo_stalls, (unsigned long)tv_irq_max_us, (unsigned long)tv_irq_overruns);
+}
+void frank_video_init(void) {
+    extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
+    frank_console_add("video", cmd_video, "composite fields, FIFO stalls and timer IRQ time");
+}
 void frank_video_set_vsync_callback(void (*fn)(void)) { graphics_set_vsync_callback(fn); }
 void frank_video_set_palette(const uint8_t *rgb, int stride) {
     for (int i = 0; i < 256; i++) {
@@ -271,6 +280,9 @@ void frank_video_start(void) {
     graphics_set_mode(GRAPHICSMODE_DEFAULT);
     started = true;
     if (pal_set) apply_palette();   /* graphics_init() wrote its own colours 200-215 */
+#if PICO_RP2040
+    tv_start_scanout();
+#endif
 }
 uint32_t frank_video_frame_count(void) { return tv_fields; }
 const char *frank_video_backend(void) { return "composite"; }
