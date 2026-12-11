@@ -36,6 +36,7 @@
 #include "hardware/structs/bus_ctrl.h"
 #include "hardware/timer.h"
 #include "pico/stdlib.h"
+#include "../pio_video_compat.h"
 
 #define LINE_BYTES   800   /* 640 visible + 16 front porch + 96 sync + 48 back porch */
 #define HS_BYTES     96
@@ -138,6 +139,12 @@ static void __not_in_flash_func(dma_irq_body)(void) {
         const int b = 2 + (int)(l & 1);
         uint32_t *out = (uint32_t *)((uint8_t *)lines[b] + PICTURE_AT);
         const uint8_t *src = row_fn ? row_fn(l) : NULL;
+#if PICO_RP2040
+        if (src && ((uintptr_t)src & 3u)) {
+            uint8_t *dst = (uint8_t *)out;
+            for (int x = 0; x < 640; x++) dst[x] = palette8[src[x]];
+        } else
+#endif
         if (src) {
             const uint32_t *s4 = (const uint32_t *)src;
             for (int x = 0; x < 160; x++) {
@@ -200,6 +207,7 @@ void vga_pio_init(PIO p, unsigned base_pin) {
     dma_ctrl = dma_claim_unused_channel(true);
     dma_data = dma_claim_unused_channel(true);
     dma_channel_config d = dma_channel_get_default_config((uint)dma_data);
+    frank_pio_video_dma_priority(&d);
     channel_config_set_transfer_data_size(&d, DMA_SIZE_32);
     channel_config_set_read_increment(&d, true);
     channel_config_set_write_increment(&d, false);
@@ -208,6 +216,7 @@ void vga_pio_init(PIO p, unsigned base_pin) {
     dma_channel_configure((uint)dma_data, &d, &pio->txf[sm], lines[0], LINE_BYTES / 4, false);
 
     dma_channel_config k = dma_channel_get_default_config((uint)dma_ctrl);
+    frank_pio_video_dma_priority(&k);
     channel_config_set_transfer_data_size(&k, DMA_SIZE_32);
     channel_config_set_read_increment(&k, false);
     channel_config_set_write_increment(&k, false);

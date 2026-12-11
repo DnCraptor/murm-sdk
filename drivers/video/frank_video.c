@@ -285,9 +285,17 @@ static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK
 static const uint8_t *__not_in_flash_func(on_row)(uint32_t row) {
     return row_fn ? row_fn(row) : NULL;
 }
+static void cmd_video(const char *args) {
+    (void)args;
+    printf("video: murm, %lu frames, %lu FIFO stalls, line IRQ %lu us at most\n",
+           (unsigned long)hdmi_murm_frame_count, (unsigned long)hdmi_murm_fifo_stalls,
+           (unsigned long)hdmi_murm_irq_max_us);
+}
 void frank_video_init(void) {
     hdmi_murm_init();
     hdmi_murm_set_row_callback(on_row);
+    extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
+    frank_console_add("video", cmd_video, "the DVI counters: frames, FIFO stalls, line IRQ time");
 }
 void frank_video_set_vsync_callback(void (*fn)(void)) { hdmi_murm_set_vsync_callback(fn); }
 void frank_video_set_palette(const uint8_t *rgb, int stride) { hdmi_murm_set_palette(rgb, stride); }
@@ -468,8 +476,9 @@ static uint32_t __not_in_flash_func(audio_src)(void) {
 
 static void cmd_video(const char *args) {
     (void)args;
-    printf("video: pio %dx%d, %lu frames, line IRQ %lu us at most (%lu us all told)\n", mode_w, mode_h,
-           (unsigned long)psxv_frame_count, (unsigned long)psxv_irq_max_us, (unsigned long)psxv_irq_us);
+    printf("video: pio %dx%d, %lu frames, %lu FIFO stalls, line IRQ %lu us at most (%lu us all told)\n", mode_w, mode_h,
+           (unsigned long)psxv_frame_count, (unsigned long)psxv_fifo_stalls,
+           (unsigned long)psxv_irq_max_us, (unsigned long)psxv_irq_us);
 }
 
 void frank_video_init(void) {

@@ -83,6 +83,14 @@ target_include_directories(frank_video INTERFACE
 # the output: hdmi (default), vga or composite, one per build (shared pins)
 set(FRANK_VIDEO_OUT "hdmi" CACHE STRING "Video output: hdmi, vga or composite")
 set_property(CACHE FRANK_VIDEO_OUT PROPERTY STRINGS hdmi vga composite)
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    if(FRANK_VIDEO_OUT STREQUAL "composite")
+        message(FATAL_ERROR "frank-sdk: composite video is not ported to RP2040 yet")
+    endif()
+    if(FRANK_VIDEO_OUT STREQUAL "vga" AND FRANK_BOARD_VGA_BASE STREQUAL "")
+        message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD} has no VGA pinout")
+    endif()
+endif()
 if(FRANK_VIDEO_OUT STREQUAL "vga")
     # hstx: Miroslav Nemecek's DispHSTX (frank-nes, frank-msx), GPIO12-19 only,
     # time-dithered colour; pio: any pin base (M1's GPIO6), the Murmulator's

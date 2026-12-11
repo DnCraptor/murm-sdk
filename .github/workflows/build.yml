@@ -49,6 +49,18 @@ jobs:
           - {board: M2P1, example: hello, opts: ""}
           - {board: PCP1, example: hello, opts: ""}
           - {board: Z0P1, example: hello, opts: ""}
+          - {board: M1P1, example: video, opts: ""}
+          - {board: M2P1, example: video, opts: ""}
+          - {board: PCP1, example: video, opts: ""}
+          - {board: Z0P1, example: video, opts: ""}
+          - {board: M1P1, example: video, opts: "-DFRANK_HDMI_DVI=ON"}
+          - {board: M1P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: M2P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: PCP1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: Z0P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: M1P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: PCP1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
           - {board: M1P1, example: flash, opts: ""}
           - {board: M1P2, example: flash, opts: ""}
           - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
