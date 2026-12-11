@@ -190,18 +190,25 @@ static psxv_vsync_cb_t vsync_callback = NULL;
 // Command Lists
 // ============================================================================
 
+/* A line's command list (build_line): front porch 3, preamble 3, island
+ * 2 + W_DATA_ISLAND, hsync 3, back porch 3, video preamble 3, guard band 2,
+ * pixels 3 (the left margin's) = 58 words at most; 128 cost 2.8 KB of SRAM
+ * for nothing (frank-diablo on M2 ran out) */
+#define LINE_WORDS 64
+_Static_assert(3 + 3 + 2 + W_DATA_ISLAND + 3 + 3 + 3 + 2 + 3 <= LINE_WORDS, "a line's command list");
+
 /* Pure DVI command lists, filled for the mode by build_cmdlists(): the HDMI
  * lines' commands and lengths (build_line), the data island, its preamble and
  * the video preamble and guard band sent as control symbols (DnCraptor's
  * murm386 HSTX driver). Short lists of their own (9 words) made every line's
  * DMA end early: the line IRQ came late and the ping-pong broke (frank-apple
  * on M2: late IRQs, then a hang). */
-static uint32_t vblank_line_vsync_off[128], vblank_line_vsync_on[128];
+static uint32_t vblank_line_vsync_off[LINE_WORDS], vblank_line_vsync_on[LINE_WORDS];
 static uint32_t vblank_line_vsync_off_len, vblank_line_vsync_on_len;
 // Active video line for DVI mode (no Data Island, just sync + pixels)
-static uint32_t vactive_line_dvi[128];
+static uint32_t vactive_line_dvi[LINE_WORDS];
 /* the same with the left margin sent as black by the HSTX (PSXV_LINE_DOUBLE_LM) */
-static uint32_t vactive_line_dvi_lm[128];
+static uint32_t vactive_line_dvi_lm[LINE_WORDS];
 static uint32_t vactive_line_dvi_len, vactive_line_dvi_lm_len;
 
 static uint32_t build_line(uint32_t *buf, const uint32_t *di_words, bool vsync, bool active, bool lm, bool dvi);
@@ -214,17 +221,17 @@ static void build_cmdlists(void)
     vactive_line_dvi_lm_len = build_line(vactive_line_dvi_lm, NULL, false, true, true, true);
 }
 
-static uint32_t vactive_di_ping[128], vactive_di_pong[128], vactive_di_null[128], vactive_di_null_lm[128];
+static uint32_t vactive_di_ping[LINE_WORDS], vactive_di_pong[LINE_WORDS], vactive_di_null[LINE_WORDS], vactive_di_null_lm[LINE_WORDS];
 static uint32_t vactive_di_len, vactive_di_null_len, vactive_di_null_lm_len;
 
-static uint32_t vblank_di_ping[128], vblank_di_pong[128], vblank_di_null[128];
+static uint32_t vblank_di_ping[LINE_WORDS], vblank_di_pong[LINE_WORDS], vblank_di_null[LINE_WORDS];
 static uint32_t vblank_di_len, vblank_di_null_len;
 
-static uint32_t vblank_acr_vsync_on[64], vblank_acr_vsync_on_len;
-static uint32_t vblank_acr_vsync_off[64], vblank_acr_vsync_off_len;
-static uint32_t vblank_infoframe_vsync_on[64], vblank_infoframe_vsync_on_len;
-static uint32_t vblank_infoframe_vsync_off[64], vblank_infoframe_vsync_off_len;
-static uint32_t vblank_avi_infoframe[64], vblank_avi_infoframe_len;
+static uint32_t vblank_acr_vsync_on[LINE_WORDS], vblank_acr_vsync_on_len;
+static uint32_t vblank_acr_vsync_off[LINE_WORDS], vblank_acr_vsync_off_len;
+static uint32_t vblank_infoframe_vsync_on[LINE_WORDS], vblank_infoframe_vsync_on_len;
+static uint32_t vblank_infoframe_vsync_off[LINE_WORDS], vblank_infoframe_vsync_off_len;
+static uint32_t vblank_avi_infoframe[LINE_WORDS], vblank_avi_infoframe_len;
 
 // ============================================================================
 // HSTX Resync - Reset output to sync with input VSYNC
