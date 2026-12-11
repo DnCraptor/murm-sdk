@@ -37,3 +37,4 @@ extern bool nespad_begin(uint32_t cpu_khz, uint8_t clkPin, uint8_t dataPin,
 extern void nespad_read(void);
 extern void nespad_read_start(void);
 extern void nespad_read_finish(void);
+bool nespad_read_ready(void);   /* the started read is in: finish() will not wait */

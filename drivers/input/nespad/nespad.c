@@ -150,6 +150,13 @@ void nespad_read_finish(void)
 }
 
 /* Convenience: trigger + block. Use start/finish for overlapped reads. */
+/* The PIO has the result of the read nespad_read_start() began: then
+ * nespad_read_finish() returns at once. */
+bool nespad_read_ready(void)
+{
+    return pad_initialized && sm >= 0 && !pio_sm_is_rx_fifo_empty(pio, sm);
+}
+
 void nespad_read(void)
 {
     nespad_read_start();

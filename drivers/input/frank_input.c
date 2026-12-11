@@ -174,7 +174,20 @@ void frank_input_poll(void) {
     ps2_mouse_poll();
 #endif
 #ifdef FRANK_HAS_NESPAD
-    nespad_read();
+    /* Never wait for the pads (a read takes ~100 us, 500 us to time out with
+     * none plugged in, and this runs every pass of a main loop): a read is
+     * started, and taken on a later pass once the PIO has it; one every 4 ms
+     * at most, a read lost after 2 ms (frank-amiga: 14% of core 0 before). */
+    {
+        static bool nes_pending;
+        static uint32_t nes_t;
+        const uint32_t now = time_us_32();
+        if (nes_pending) {
+            if (nespad_read_ready()) { nespad_read_finish(); nes_pending = false; }
+            else if (now - nes_t > 2000) nes_pending = false;
+        }
+        if (!nes_pending && now - nes_t >= 4000) { nespad_read_start(); nes_t = now; nes_pending = true; }
+    }
 #endif
 }
 
