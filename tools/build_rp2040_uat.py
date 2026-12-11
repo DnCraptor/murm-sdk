@@ -23,6 +23,12 @@ def variants(board):
         yield "video-pal", "video", ["-DFRANK_VIDEO_OUT=composite", "-DFRANK_TEST_COMPOSITE_PAL=ON"]
 
 
+def boot_variants():
+    for mode in ("baseline", "no-safe-mode", "no-ctor", "no-guard", "no-clocks",
+                 "no-stall", "all-off", "sdk-only"):
+        yield f"boot-{mode}", "hello", [f"-DFRANK_BOOT_DIAG={mode}"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--board", action="append", type=str.upper, choices=PREFIX,
@@ -31,6 +37,8 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=ROOT / "uat-rp2040")
     parser.add_argument("--cmake-arg", action="append", default=[],
                         help="extra configure argument, e.g. --cmake-arg=-DPICO_SDK_PATH=...")
+    parser.add_argument("--bootdiag", action="store_true",
+                        help="build only the RP2040 restart-isolation hello variants")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     build_root = args.build_dir.resolve()
@@ -38,7 +46,8 @@ def main():
     count = 0
     for board in dict.fromkeys(args.board or PREFIX):
         prefix = PREFIX[board]
-        for name, example, options in variants(board):
+        matrix = boot_variants() if args.bootdiag else variants(board)
+        for name, example, options in matrix:
             build = build_root / f"{prefix}-{name}"
             target = output / f"{prefix}-{name}.uf2"
             configure = ["cmake", "-S", str(ROOT / "examples" / example), "-B", str(build),
