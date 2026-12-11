@@ -60,7 +60,8 @@ bool psxv_set_mode(int w, int h);
 int psxv_out_w(void);
 int psxv_out_h(void);
 
-/* Pure DVI (no data islands). Default false = HDMI with null/audio islands. */
+/* Pure DVI (no data islands). Default false = HDMI with null/audio islands.
+ * Any time: taken at the top of the next frame. */
 void psxv_set_dvi_mode(bool enabled);
 bool psxv_get_dvi_mode(void);
 

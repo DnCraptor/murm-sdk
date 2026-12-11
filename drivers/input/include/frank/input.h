@@ -7,7 +7,7 @@
  * Sources, merged:
  *   USB host   TinyUSB on the native port (FRANK_USB_HOST=native) or on PIO-USB
  *              (=pio: Z0's second socket, FZ's J7, M1/M2 with an adapter),
- *              through a hub: keyboards, mice, HID and XInput gamepads
+ *              or both at once (=both, Z0), through a hub: keyboards, mice, HID and XInput gamepads
  *              (frank-war2/castle's driver: vendor layouts, a report parser);
  *   PS/2       keyboard and mouse on one PIO (frank-dos); the keyboard's set-2
  *              codes come out as HID usage codes, like a USB keyboard's;
@@ -60,6 +60,10 @@ void frank_input_poll(void);
 
 /* The next key event; false when none is queued. */
 bool frank_input_key(frank_key_t *ev);
+/* The key (HID usage) held down now on any keyboard, USB (its latest report:
+ * a key held while the keyboard enumerated counts) or PS/2. After
+ * frank_input_poll(). */
+bool frank_input_key_held(uint8_t key);
 /* Mouse motion since the last call, the wheel, the buttons held now (bit 0
  * left, 1 right, 2 middle; also when the mouse did not move: a click, a drag
  * held still). False when nothing moved and no button changed. */

@@ -165,6 +165,28 @@ static void process_kbd_report(hid_keyboard_report_t const *report, hid_keyboard
     }
 }
 
+/* Each keyboard interface's previous report is its own: with one shared, two
+ * keyboards (or a keyboard's two keyboard interfaces) took each other's
+ * reports for releases, and keys stuck or repeated. prev_kbd_report stays
+ * the last report of any of them (usbhid_get_keyboard_state). */
+static hid_keyboard_report_t kbd_prev[CFG_TUH_HID];
+
+/* A keyboard sends a report when its keys change, so a key held down while it
+ * enumerated (DEL at power-on: frank_video_force_dvi) never came at all. Once
+ * mounted it is asked for its state (GET_REPORT, input): kbd_state_daddr[i]
+ * the keyboard still to ask, from usbhid_task (the control pipe can be busy
+ * with the device's other interfaces at mount). */
+static uint8_t kbd_state_daddr[CFG_TUH_HID];
+static uint8_t kbd_state_buf[CFG_TUH_HID][1 + sizeof(hid_keyboard_report_t)];
+static uint8_t kbd_report_id[CFG_TUH_HID];
+
+static void kbd_report(uint8_t instance, hid_keyboard_report_t const *report) {
+    hid_keyboard_report_t *prev = instance < CFG_TUH_HID ? &kbd_prev[instance] : &prev_kbd_report;
+    process_kbd_report(report, prev);
+    *prev = *report;
+    prev_kbd_report = *report;
+}
+
 //--------------------------------------------------------------------
 // Process mouse report
 //--------------------------------------------------------------------
@@ -174,7 +196,7 @@ static void process_kbd_report(hid_keyboard_report_t const *report, hid_keyboard
 static hid_mouse_layout_t mouse_layout[CFG_TUH_HID];
 // a keyboard's report ID in the report protocol (0: none): its reports
 // start with it, and the interface's other reports (media keys) are skipped
-static uint8_t kbd_report_id[CFG_TUH_HID];
+// (kbd_report_id, above)
 static uint8_t mouse_daddr[CFG_TUH_HID];
 static uint32_t usbhid_task_calls;
 static uint32_t enum_stuck_since, host_resets; /* the enumeration watchdog (usbhid_task) */
@@ -554,8 +576,7 @@ static void process_generic_report(uint8_t dev_addr, uint8_t instance, uint8_t c
     if (rpt_info->usage_page == HID_USAGE_PAGE_DESKTOP) {
         switch (rpt_info->usage) {
             case HID_USAGE_DESKTOP_KEYBOARD:
-                process_kbd_report((hid_keyboard_report_t const *)report, &prev_kbd_report);
-                prev_kbd_report = *(hid_keyboard_report_t const *)report;
+                kbd_report(instance, (hid_keyboard_report_t const *)report);
                 break;
             case HID_USAGE_DESKTOP_MOUSE:
                 // the layout wants the report id back (the composite branch above stripped it)
@@ -603,6 +624,7 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *desc_re
                     kbd_report_id[instance] = ri[i].report_id;
             if (kbd_report_id[instance])
                 printf("USB keyboard: report %u\n", kbd_report_id[instance]);
+            kbd_state_daddr[instance] = dev_addr;   /* its keys held now: usbhid_task asks */
         }
     } else if (itf_protocol == HID_ITF_PROTOCOL_MOUSE) {
         mouse_connected = 1;
@@ -687,6 +709,9 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
         memset(&pad_layout[instance], 0, sizeof(pad_layout[instance])); // the slot is reused
     }
 
+    static const hid_keyboard_report_t none;
+    if (instance < CFG_TUH_HID && memcmp(&kbd_prev[instance], &none, sizeof(none)))
+        kbd_report(instance, &none);   /* a keyboard unplugged with keys down: released */
     if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) {
         keyboard_connected = 0;
         printf("USB keyboard disconnected\n");
@@ -723,8 +748,7 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
             }
             if (len < sizeof(hid_keyboard_report_t))
                 break;
-            process_kbd_report((hid_keyboard_report_t const *)report, &prev_kbd_report);
-            prev_kbd_report = *(hid_keyboard_report_t const *)report;
+            kbd_report(instance, (hid_keyboard_report_t const *)report);
             break;
         }
 
@@ -746,6 +770,12 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
 //--------------------------------------------------------------------
 // Public API (defined in usbhid.h)
 //--------------------------------------------------------------------
+
+/* TinyUSB's host stack on one port, full speed */
+static bool host_init(uint8_t rhport) {
+    const tusb_rhport_init_t init = {.role = TUSB_ROLE_HOST, .speed = TUSB_SPEED_FULL};
+    return tusb_init(rhport, &init);
+}
 
 void usbhid_init(void) {
 #if CFG_TUH_RPI_PIO_USB
@@ -773,11 +803,17 @@ void usbhid_init(void) {
     tuh_configure(BOARD_TUH_RHPORT, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, &pio_cfg);
     printf("USB host on PIO-USB: D+ GPIO%d, D- GPIO%d, PIO%d\n", PIO_USB_DP_PIN, PIO_USB_DP_PIN + 1, PIO_USB_PIO);
 #endif
+#if FRANK_USB_HOST == 3
+    /* and the native port, rhport 0 (usb_hcd_router.c) */
+    host_init(0);
+    printf("USB host on the native port\n");
+#endif
     // Initialize TinyUSB Host
-    tuh_init(BOARD_TUH_RHPORT);
+    host_init(BOARD_TUH_RHPORT);
 
     // Clear state
     memset(&prev_kbd_report, 0, sizeof(prev_kbd_report));
+    memset(kbd_prev, 0, sizeof(kbd_prev));
     memset(&prev_mouse_report, 0, sizeof(prev_mouse_report));
     cumulative_dx = 0;
     cumulative_dy = 0;
@@ -817,14 +853,46 @@ static void enum_watchdog(void) {
     printf("USB host: an enumeration hung (a device not answering at address 0): host restarted (%lu)\n",
            (unsigned long)host_resets);
     tuh_deinit(BOARD_TUH_RHPORT);
-    tuh_init(BOARD_TUH_RHPORT);
+    host_init(BOARD_TUH_RHPORT);
 #endif
+}
+
+static void kbd_state_ask(void) {
+    for (int i = 0; i < CFG_TUH_HID; i++) {
+        uint8_t a = kbd_state_daddr[i];
+        if (!a) continue;
+        if (!tuh_hid_mounted(a, (uint8_t)i)) {
+            kbd_state_daddr[i] = 0;
+            continue;
+        }
+        bool rp = tuh_hid_get_protocol(a, (uint8_t)i) == HID_PROTOCOL_REPORT;
+        uint8_t id = rp ? kbd_report_id[i] : 0;
+        if (tuh_hid_get_report(a, (uint8_t)i, id, HID_REPORT_TYPE_INPUT, kbd_state_buf[i],
+                               (uint16_t)(sizeof(hid_keyboard_report_t) + (id ? 1 : 0))))
+            kbd_state_daddr[i] = 0;
+    }
+}
+
+void tuh_hid_get_report_complete_cb(uint8_t dev_addr, uint8_t idx, uint8_t report_id, uint8_t report_type,
+                                    uint16_t len) {
+    (void)dev_addr;
+    (void)report_type;
+    if (idx >= CFG_TUH_HID) return;
+    const uint8_t *r = kbd_state_buf[idx];
+    if (report_id) {   /* the reply starts with the ID */
+        if (!len || r[0] != report_id) return;
+        r++;
+        len--;
+    }
+    if (len < sizeof(hid_keyboard_report_t)) return;   /* stalled, or short: nothing known */
+    kbd_report(idx, (hid_keyboard_report_t const *)r);
 }
 
 void usbhid_task(void) {
     // Process USB events
     usbhid_task_calls++;
     tuh_task();
+    kbd_state_ask();
     enum_watchdog();
 }
 
@@ -842,6 +910,12 @@ void usbhid_get_keyboard_state(usbhid_keyboard_state_t *state) {
         state->modifier = prev_kbd_report.modifier;
         state->has_key = (key_action_head != key_action_tail);
     }
+}
+
+int usbhid_key_held(uint8_t keycode) {
+    for (int i = 0; i < CFG_TUH_HID; i++)
+        if (find_keycode_in_report(&kbd_prev[i], keycode)) return 1;
+    return 0;
 }
 
 void usbhid_get_mouse_state(usbhid_mouse_state_t *state) {

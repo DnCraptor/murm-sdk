@@ -67,7 +67,7 @@ static uint8_t mod_bit(uint8_t hid) {
  * SRAM (pio_usb_host_keepalive_frame): the keyboard and mouse stay awake
  * through an erase. Everything on that path runs from SRAM and leaves the
  * XIP and the PSRAM alone. Without PIO-USB, plain interrupts off. */
-#if FRANK_USB_HOST == 2
+#if FRANK_USB_HOST == 2 || FRANK_USB_HOST == 3   /* PIO-USB, alone or beside the native host */
 #include "hardware/irq.h"
 #include "hardware/structs/timer.h"
 #include "pio_usb.h"
@@ -112,7 +112,10 @@ uint32_t __not_in_flash_func(frank_input_flash_begin)(void) { return save_and_di
 void __not_in_flash_func(frank_input_flash_end)(uint32_t state) { restore_interrupts(state); }
 #endif
 
+static void cmd_keys(const char *args);
+
 void frank_input_init(void) {
+    frank_console_add("keys", cmd_keys, "keyboards, mice, pads: what is connected, the keys held now");
 #if FRANK_USB_HOST
     usbhid_init();
 #endif
@@ -127,7 +130,9 @@ void frank_input_init(void) {
 #endif
     printf("input:%s%s%s\n",
 #if FRANK_USB_HOST
-           FRANK_USB_HOST == 2 ? " USB host (PIO-USB)" : " USB host",
+           FRANK_USB_HOST == 3   ? " USB host (native and PIO-USB)"
+           : FRANK_USB_HOST == 2 ? " USB host (PIO-USB)"
+                                 : " USB host",
 #else
            "",
 #endif
@@ -146,6 +151,7 @@ void frank_input_init(void) {
 
 #ifdef FRANK_HAS_PS2
 static bool ps2_kbd_seen;
+static uint32_t ps2_held[8];   /* the keys down now, by HID usage */
 #endif
 
 void frank_input_poll(void) {
@@ -160,6 +166,8 @@ void frank_input_poll(void) {
         if (!ps2_set2_decode((uint8_t)b, &hid, &down)) continue;
         uint8_t m = mod_bit(hid);
         ps2_mods = down ? (ps2_mods | m) : (ps2_mods & ~m);
+        if (down) ps2_held[hid >> 5] |= 1u << (hid & 31);
+        else ps2_held[hid >> 5] &= ~(1u << (hid & 31));
         kq_put(hid, down, ps2_mods);
         if (hid == 0x48) kq_put(hid, false, ps2_mods);   /* Pause has no release */
     }
@@ -189,6 +197,17 @@ bool frank_input_key(frank_key_t *ev) {
     last_key = *ev;
     key_count++;
     return true;
+}
+
+bool frank_input_key_held(uint8_t key) {
+#if FRANK_USB_HOST
+    if (usbhid_key_held(key)) return true;
+#endif
+#ifdef FRANK_HAS_PS2
+    if (ps2_held[key >> 5] & (1u << (key & 31))) return true;
+#endif
+    (void)key;
+    return false;
 }
 
 bool frank_input_mouse(int *dx, int *dy, int *wheel, uint8_t *buttons) {
@@ -314,4 +333,13 @@ void frank_input_report(void) {
     printf("keys seen %lu, last: 0x%02x %s (mods 0x%02x); pads 0x%05lx 0x%05lx\n", (unsigned long)key_count,
            last_key.key, last_key.down ? "down" : "up", last_key.modifiers,
            (unsigned long)frank_input_pad(0), (unsigned long)frank_input_pad(1));
+    printf("held:");
+    for (int k = 1; k < 256; k++)
+        if (frank_input_key_held((uint8_t)k)) printf(" 0x%02x", k);
+    printf("\n");
+}
+
+static void cmd_keys(const char *args) {
+    (void)args;
+    frank_input_report();
 }

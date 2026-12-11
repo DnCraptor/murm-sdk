@@ -7,7 +7,7 @@ Generated from [`boards/xt.yaml`](../../boards/xt.yaml) by `tools/gen_boards.py`
 - **Flash:** 16M
 - **PSRAM:** ? on CS GPIO?
 - **Clocks:** CPU 252 MHz at 1.1 V, PSRAM ≤ 133 MHz, flash ≤ 66 MHz
-- **Console:** UART by default
+- **Console:** none by default
 
 | GPIO | Function |
 |---:|---|

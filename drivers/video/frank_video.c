@@ -13,6 +13,13 @@
 #include "pico.h"
 #include "hardware/sync.h"
 
+#ifndef FRANK_VIDEO_DVI
+#define FRANK_VIDEO_DVI 0   /* cmake -DFRANK_HDMI_DVI=ON: the HDMI driver, DVI for good */
+#endif
+
+/* frank_video_force_dvi: DVI for the rest of this boot */
+static bool dvi_forced;
+
 #ifndef FRANK_HDMI_AUDIO_RING
 #define FRANK_HDMI_AUDIO_RING 1024   /* frames, a power of two */
 #endif
@@ -416,6 +423,7 @@ void frank_video_init(void) {
     psxv_set_vsync_callback(on_vsync);
     psxv_set_audio_sample_rate(44100);
     hstx_di_queue_set_audio_source(audio_src);
+    psxv_set_dvi_mode(FRANK_VIDEO_DVI);
 }
 
 void frank_video_set_vsync_callback(void (*fn)(void)) { vsync_fn = fn; }
@@ -429,7 +437,7 @@ void frank_video_set_palette(const uint8_t *rgb, int stride) {
     pal_pending = true;
 }
 
-void frank_video_set_dvi(bool dvi) { psxv_set_dvi_mode(dvi); }
+void frank_video_set_dvi(bool dvi) { psxv_set_dvi_mode(dvi || FRANK_VIDEO_DVI || dvi_forced); }
 void frank_video_start(void) { psxv_start(); }
 uint32_t frank_video_frame_count(void) { return psxv_frame_count; }
 const char *frank_video_backend(void) { return "hstx"; }
@@ -468,6 +476,7 @@ void frank_video_init(void) {
     psxv_init();
     hdmi_pio_set_row_callback(on_row);
     hdmi_pio_set_audio_source(audio_src);
+    hdmi_pio_set_dvi(FRANK_VIDEO_DVI);
     extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
     frank_console_add("video", cmd_video, "the HDMI counters: frames, the line IRQ's time");
 }
@@ -479,7 +488,7 @@ void frank_video_set_palette(const uint8_t *rgb, int stride) {
     hdmi_pio_show_palette();
 }
 
-void frank_video_set_dvi(bool dvi) { hdmi_pio_set_dvi(dvi); }
+void frank_video_set_dvi(bool dvi) { hdmi_pio_set_dvi(dvi || FRANK_VIDEO_DVI || dvi_forced); }
 void frank_video_start(void) { psxv_start(); }
 uint32_t frank_video_frame_count(void) { return psxv_frame_count; }
 const char *frank_video_backend(void) { return "pio"; }
@@ -492,6 +501,12 @@ static bool backend_mode(int w, int h) {
 #else
 #error "frank-sdk video: the board has no HDMI back-end (boards/*.yaml video.hdmi.backend)"
 #endif
+
+void frank_video_force_dvi(void) {
+    dvi_forced = true;
+    frank_video_set_dvi(true);
+}
+bool frank_video_dvi_forced(void) { return dvi_forced || FRANK_VIDEO_DVI; }
 
 bool frank_video_set_mode(int w, int h) {
     if (!backend_mode(w, h)) return false;

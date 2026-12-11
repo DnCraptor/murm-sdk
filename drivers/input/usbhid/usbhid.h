@@ -117,6 +117,13 @@ void usbhid_get_keyboard_state(usbhid_keyboard_state_t *state);
 void usbhid_get_mouse_state(usbhid_mouse_state_t *state);
 
 /**
+ * Is a key held now on any USB keyboard (its latest report)
+ * @param keycode HID keycode of the key
+ * @return Non-zero if held
+ */
+int usbhid_key_held(uint8_t keycode);
+
+/**
  * Get pending key action (for wrapper compatibility)
  * @param keycode HID keycode of the key
  * @param down Non-zero if key pressed, 0 if released

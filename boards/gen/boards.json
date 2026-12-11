@@ -2455,7 +2455,7 @@
    "vreg": 1.65
   },
   "console": {
-   "default": "usb",
+   "default": "none",
    "uart": {
     "inst": 0,
     "rx": 1,

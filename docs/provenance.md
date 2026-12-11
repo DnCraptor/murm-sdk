@@ -49,10 +49,11 @@ in [inventory.md](inventory.md) (`tools/inventory.py`).
 | `drivers/audio/i2s.c` | frank-diablo / frank-quake2 ping-pong DMA I2S | PIO2's pin function |
 | `drivers/audio/tlv320.c` | frank-dos | unchanged |
 | `drivers/audio/frank_audio.c` | new; the I2S/PWM probe is frank-dos's `testPins` (`platform/test_pins.c`) | PWM by DMA paced by the PWM wrap, one slice or two (frank-dos drove it from a timer IRQ per sample) |
-| `drivers/input/usbhid/` | frank-war2 / frank-castle (XInput, the report parser, pad layouts) | frank-dos's PIO-USB host init, `tusb_config.h` (hub, 8 HID, CDC device) and dual-role `usb_console.c` |
+| `drivers/input/usbhid/` | frank-war2 / frank-castle (XInput, the report parser, pad layouts) | frank-dos's PIO-USB host init, `tusb_config.h` (hub, 8 HID, CDC device) and dual-role `usb_console.c`; pico-speccy's `usb_hcd_router.c` and HCD wrappers (both ports as hosts); a previous keyboard report per HID interface |
 | `drivers/input/ps2/` | frank-dos unified PS/2 (keyboard and mouse on one PIO) | new `ps2_set2.c`: set-2 codes to HID usages with the murmulator library's tables |
 | `drivers/input/nespad/` | frank-dos | PIO from the board |
-| `drivers/input/pio_usb/` | Pico-PIO-USB 0.7.2 (sekigon-gonnoc, MIT) through frank-dos | unchanged |
+| `drivers/input/pio_usb/` | Pico-PIO-USB (sekigon-gonnoc, MIT) at c55e698 (0.7.3 and the Nov 2026 ACK changes: the receiver parked before each transaction, armed at our own EOP, FS ACK preloaded), through frank-dos | frank-386's no-response watchdog and presence probe, the SOF-only keepalive frame for flash writes, an overlong packet dropped, overridable pool sizes; upstream's packet capture (GPL-2.0) left out |
+| `drivers/input/tinyusb/` | TinyUSB 0.21.0 as vendored by pico-speccy at 712a87f5, with its patches ([VENDORED.md](../drivers/input/tinyusb/VENDORED.md)) | `src/portable` cut to the RP2040/RP2350 drivers |
 | `drivers/link/` | frank-blood / frank-amiga `common/link` (superset of frank-react's: resync, idle check, async bulk) | generic `link_proto.h` (its game's operations taken out); `frank_link.c`: HELLO with the clock check, ECHO soak, REBOOT |
 | `host/` | frank-dos `host/ff_host.c`, `host_dir.c` (FatFs on a host directory) | new SDL2 implementation of the APIs |
 | `tools/psram_unstick` | frank-react's recipe (its program was lost), rebuilt | RAM-only (no_flash) |

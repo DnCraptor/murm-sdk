@@ -90,7 +90,7 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 
 // the console: 1 = USB CDC on the native port, 0 = the UART above (or none)
 #ifndef FRANK_CONSOLE_USB
-#define FRANK_CONSOLE_USB 1
+#define FRANK_CONSOLE_USB 0
 #endif
 
 // 1: the firmware finds the board at run time (boards/fleet): nothing board-specific at boot

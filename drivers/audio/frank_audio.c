@@ -274,14 +274,17 @@ static void stop_pwm(void) {
 
 /* ---------------- HDMI ---------------- */
 extern unsigned frank_hdmi_audio_write(const uint32_t *frames, unsigned n) __attribute__((weak));
+extern void frank_video_set_dvi(bool dvi) __attribute__((weak));
+extern bool frank_video_dvi_forced(void) __attribute__((weak));
 /* HDMI sound needs the HDMI picture: frank_video keeps its audio ring (the
  * frank_hdmi_audio_* functions) in VGA and composite builds too, and with
  * them taken as the test, a VGA build offered HDMI as its sound and played
  * into nothing (frank-apple 2.00 on M2 VGA). */
 static bool hdmi_audio_out(void) {
-#if FRANK_VIDEO_OUT_VGA || FRANK_VIDEO_OUT_COMPOSITE
-    return false;
+#if FRANK_VIDEO_OUT_VGA || FRANK_VIDEO_OUT_COMPOSITE || FRANK_VIDEO_DVI
+    return false;   /* FRANK_HDMI_DVI: the picture is DVI for good */
 #else
+    if (frank_video_dvi_forced && frank_video_dvi_forced()) return false;   /* DEL held at power-on */
     return frank_hdmi_audio_write != 0;
 #endif
 }
@@ -416,6 +419,9 @@ int frank_audio_init(frank_audio_out_t out, uint32_t rate) {
     }
     out_kind = ok ? (int)out : -1;
     asked_kind = ok ? (int)(asked == FRANK_AUDIO_AUTO ? out : asked) : -1;
+    /* the HDMI link only while the sound goes to it, else plain DVI (murm386's
+     * HSTX driver, DnCraptor): no data islands for a sink to refuse */
+    if (frank_video_set_dvi) frank_video_set_dvi(out_kind != FRANK_AUDIO_HDMI);
 #if USE_HAT
     if (ok && on_hat) asked_kind = FRANK_AUDIO_HAT;
 #endif

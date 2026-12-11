@@ -23,6 +23,12 @@
 #include "pio_usb_configuration.h"
 #include "pio_usb_ll.h"
 #include "usb_crc.h"
+#if defined(USB_PACKET_CAPTURE_DEBUG) && USB_PACKET_CAPTURE_DEBUG
+#include "usb_capture.h"
+#define USB_CAPTURE_SEQUENCE_START(pp) usb_capture_sequence_start((pp)->low_speed)
+#else
+#define USB_CAPTURE_SEQUENCE_START(pp) ((void)0)
+#endif
 
 #define UNUSED_PARAMETER(x) (void)x
 
@@ -32,6 +38,7 @@ root_port_t pio_usb_root_port[PIO_USB_ROOT_PORT_CNT];
 endpoint_t pio_usb_ep_pool[PIO_USB_EP_POOL_CNT];
 
 static uint8_t ack_encoded[5];
+static uint32_t ack_tail_words[sizeof(ack_encoded)];
 static uint8_t nak_encoded[5];
 static uint8_t stall_encoded[5];
 static uint8_t pre_encoded[5];
@@ -82,34 +89,148 @@ static void __no_inline_not_in_flash_func(send_pre)(pio_port_t *pp) {
   pio_sm_set_enabled(pp->pio_usb_rx, pp->sm_eop, true);
 }
 
-void __not_in_flash_func(pio_usb_bus_usb_transfer)(pio_port_t *pp,
-                                              uint8_t *data, uint16_t len) {
+static_assert(IRQ_TX_EOP == 0, "slot 0 patch needs IRQ_TX_EOP == 0");
+
+static __always_inline void usb_transfer(pio_port_t *pp, uint8_t *data,
+                                         uint16_t len, bool arm_rx) {
   if (pp->need_pre) {
     send_pre(pp);
+  }
+
+  // Bounds the time from the packet start to the slot 0 patch below
+  uint32_t irq_status = 0;
+  if (arm_rx) {
+    irq_status = save_and_disable_interrupts();
   }
 
   pio_sm_exec(pp->pio_usb_tx, pp->sm_tx, pp->tx_start_instr);
   dma_channel_transfer_from_buffer_now(pp->tx_ch, data, len);
   pp->pio_usb_tx->irq = IRQ_TX_ALL_MASK; // clear complete flag
 
-  io_ro_32 *pc = &pp->pio_usb_tx->sm[pp->sm_tx].addr;
-  while ((pp->pio_usb_tx->irq & IRQ_TX_ALL_MASK) == 0) {
+  bool hw_arm = false;
+  if (arm_rx) {
+    __compiler_memory_barrier(); // keep the checks below after the start
+    // IRQ flags are local to a PIO block
+    hw_arm = pp->pio_usb_tx == pp->pio_usb_rx;
+    if (hw_arm) {
+      // Slot 0 runs only for the EOP, a whole packet later, so patching it
+      // after the start keeps it out of the SETUP/OUT token-to-DATA gap.
+      // irq IRQ_TX_EOP becomes irq clear IRQ_RX_EOP. The fs and ls programs
+      // encode this slot identically, as send_pre() also relies on.
+      pp->pio_usb_tx->instr_mem[pp->offset_tx] =
+          pp->fs_tx_program->instructions[0] | pio_encode_irq_clear(false, IRQ_RX_EOP);
+    }
+    restore_interrupts(irq_status);
+  }
+
+  // After COMP the trailing K padding ends in an OUT stall at PC1, so a CPU
+  // that misses the brief COMP window would poll the PC forever. Once DMA has
+  // queued every byte, a fresh stall can only follow COMP, not a DMA gap.
+  // Done before the EOP wait to keep it out of the COMP window.
+  while (dma_channel_is_busy(pp->tx_ch)) {
     continue;
   }
-  pp->pio_usb_tx->irq = IRQ_TX_ALL_MASK; // clear complete flag
+  uint32_t const stall_mask = 1u << (PIO_FDEBUG_TXSTALL_LSB + pp->sm_tx);
+  pp->pio_usb_tx->fdebug = stall_mask;
 
-  if (pp->low_speed) {
-    // For Low speed host, wait until EOP is fully sent. Otherwise, we can send another packet
-    // before inter-packet delay timeout, which is 2-bit time by USB specs.
-    // For Full speed, our overhead is probably enough without this additional wait.
-    while (*pc <= PIO_USB_TX_ENCODED_DATA_COMP) {
+  // LS also waits out the EOP's J for the 2-bit inter-packet delay
+  uint32_t const done_pc = PIO_USB_TX_ENCODED_DATA_COMP + (pp->low_speed ? 1 : 0);
+  io_ro_32 *pc = &pp->pio_usb_tx->sm[pp->sm_tx].addr;
+  if (hw_arm) {
+    // A fast reply may already have parked the detector again, but its START
+    // still shows that our EOP was sent
+    while ((pp->pio_usb_rx->irq & (IRQ_RX_COMP_MASK | IRQ_RX_START_MASK)) ==
+           IRQ_RX_COMP_MASK) {
       continue;
     }
+    pp->pio_usb_tx->instr_mem[pp->offset_tx] = pp->fs_tx_program->instructions[0];
   } else {
-    while (*pc < PIO_USB_TX_ENCODED_DATA_COMP) {
+    // An interrupt between the start and the clear above that outlasts the
+    // packet erases its EOP flag; the post-COMP stall still ends the wait
+    while ((pp->pio_usb_tx->irq & IRQ_TX_ALL_MASK) == 0 &&
+           !(pp->pio_usb_tx->fdebug & stall_mask)) {
       continue;
     }
+    pp->pio_usb_tx->irq = IRQ_TX_ALL_MASK; // clear complete flag
   }
+
+  while (*pc < done_pc && !(pp->pio_usb_tx->fdebug & stall_mask)) {
+    continue;
+  }
+
+  if (arm_rx && !hw_arm) {
+    // The other RX flags were cleared while the detector was parked
+    pp->pio_usb_rx->irq = IRQ_RX_COMP_MASK;
+  }
+}
+
+void __not_in_flash_func(pio_usb_bus_usb_transfer)(pio_port_t *pp,
+                                              uint8_t *data, uint16_t len) {
+  usb_transfer(pp, data, len, false);
+}
+
+void __not_in_flash_func(pio_usb_bus_usb_transfer_arm_rx)(pio_port_t *pp,
+                                                     uint8_t *data, uint16_t len) {
+  usb_transfer(pp, data, len, true);
+}
+
+static __always_inline void wait_for_fs_ack_end(PIO pio, pio_sm_hw_t *tx_sm,
+                                                uint32_t stall_mask) {
+  while ((pio->irq & IRQ_TX_ALL_MASK) == 0) {
+    continue;
+  }
+  pio->irq = IRQ_TX_ALL_MASK;
+  while (tx_sm->addr < PIO_USB_TX_ENCODED_DATA_COMP &&
+         !(pio->fdebug & stall_mask)) {
+    continue;
+  }
+}
+
+static bool __no_inline_not_in_flash_func(prepare_fs_ack)(pio_port_t *pp,
+                                                          uint32_t stall_mask) {
+  PIO pio = pp->pio_usb_tx;
+  uint sm = pp->sm_tx;
+  // Wait until the IN token's COMP and padding have drained. RX remains armed.
+  if (!(pio->fdebug & stall_mask)) {
+    const uint32_t start = get_time_us_32();
+    do {
+      if (get_time_us_32() - start > 1) return false;
+    } while (!(pio->fdebug & stall_mask));
+  }
+  pio_sm_set_enabled(pio, sm, false);
+  const uint16_t start_j = pp->fs_tx_program->instructions[4];
+  const uint16_t start_k = start_j ^ pio_encode_sideset(2, 3);
+  pio->instr_mem[pp->offset_tx + 4] = start_k | pio_encode_delay(3);
+  pio_sm_exec(pio, sm, pp->tx_start_instr);
+  for (uint i = 0; i < sizeof(ack_encoded); i++) {
+    pio_sm_put(pio, sm, ack_tail_words[i]);
+  }
+  pio->irq = IRQ_TX_ALL_MASK;
+  pio->fdebug = stall_mask;
+  return true;
+}
+
+static void __no_inline_not_in_flash_func(restore_fs_tx)(pio_port_t *pp, bool sent) {
+  PIO pio = pp->pio_usb_tx;
+  pio->instr_mem[pp->offset_tx + 4] = pp->fs_tx_program->instructions[4];
+  if (!sent) {
+    pio_sm_clear_fifos(pio, pp->sm_tx);
+    // Park on the J-side OUT with the pins still released.
+    pio_sm_exec(pio, pp->sm_tx, pio_encode_jmp(pp->offset_tx + 1) |
+                              (pp->tx_start_instr & pio_encode_sideset(2, 3)));
+    pio_sm_set_enabled(pio, pp->sm_tx, true);
+  }
+}
+
+static __always_inline bool wait_for_fs_ack_start(uint32_t bus_mask, uint32_t idle_j) {
+  // The PIO flags EOP during SE0. GPIO inputs have the RX invert override.
+  if ((gpio_get_all() & bus_mask) != idle_j) {
+    const uint32_t start = get_time_us_32();
+    do {
+      if (get_time_us_32() - start > 1) return false;
+    } while ((gpio_get_all() & bus_mask) != idle_j);
+  }
+  return true;
 }
 
 void __no_inline_not_in_flash_func(pio_usb_bus_send_token)(pio_port_t *pp,
@@ -126,7 +247,18 @@ void __no_inline_not_in_flash_func(pio_usb_bus_send_token)(pio_port_t *pp,
   uint8_t packet_encoded[sizeof(packet) * 2 * 7 / 6 + 2];
   uint8_t encoded_len = pio_usb_ll_encode_tx_data(packet, sizeof(packet), packet_encoded);
 
-  pio_usb_bus_usb_transfer(pp, packet_encoded, encoded_len);
+  /* SOF uses pio_usb_bus_usb_transfer() directly. This path is only used for
+   * IN/OUT/SETUP transactions, so an armed monitor starts on the first
+   * non-SOF host communication sequence. */
+  USB_CAPTURE_SEQUENCE_START(pp);
+
+  // Only IN is answered by the device; SETUP/OUT is followed by our DATA, so
+  // keep the arming checks out of that gap.
+  if (token == USB_PID_IN) {
+    usb_transfer(pp, packet_encoded, encoded_len, true);
+  } else {
+    usb_transfer(pp, packet_encoded, encoded_len, false);
+  }
 }
 
 void __no_inline_not_in_flash_func(pio_usb_bus_prepare_receive)(const pio_port_t *pp) {
@@ -183,20 +315,16 @@ uint8_t __no_inline_not_in_flash_func(pio_usb_bus_wait_handshake)(pio_port_t* pp
   return pp->usb_rx_buffer[1];
 }
 
-int __no_inline_not_in_flash_func(pio_usb_bus_receive_packet_and_handshake)(
-    pio_port_t *pp, uint8_t handshake) {
+static __always_inline int receive_packet_and_handshake(
+    pio_port_t *pp, uint8_t handshake, bool direct_fs_ack,
+    const root_port_t *fs_ack_root) {
+  const uint16_t crc16_usb_residue = 0xb001;
   uint16_t crc = 0xffff;
-  uint16_t crc_prev = 0xffff;
-  uint16_t crc_prev2 = 0xffff;
-  uint16_t crc_receive = 0xffff;
-  bool crc_match = false;
   const uint16_t rx_buf_len = sizeof(pp->usb_rx_buffer) / sizeof(pp->usb_rx_buffer[0]);
-  // frank-386: an int, and a packet longer than the buffer is dropped. As an
+  // frank-386: a packet longer than the buffer is dropped (below). With an
   // int16_t, a line that kept producing bytes with no EOP wrapped idx to
-  // -32768 after 32 KB, which passed the idx < rx_buf_len check: the next
-  // 32 KB went to the RAM below the buffer (gfx_buffer's end, the TinyUSB
-  // and audio state after it) and core 0 never left this loop.
-  int idx = 0;
+  // -32768 after 32 KB and wrote the RAM below the buffer.
+  uint32_t idx = 0;
 
   // Per USB Specs 7.1.18 for turnaround: We must wait at least 2 bit times for inter-packet delay.
   // This is essential for working with LS device specially when we overlocked the mcu.
@@ -205,24 +333,48 @@ int __no_inline_not_in_flash_func(pio_usb_bus_receive_packet_and_handshake)(
   // - Fullspeed 1 bit time = (cpufreq / 12 Mhz) = clk_div_fs_tx.div_int*48Mhz / 12 Mhz = 4 * clk_div_fs_tx.div_int
   // Since there is also overhead, we only wait 1.5 bit for LS and no wait for FS
   uint32_t turnaround_in_cycle = 0;
-  if (pp->low_speed) {
+  if (!direct_fs_ack && pp->low_speed) {
     turnaround_in_cycle = 6 * pp->clk_div_ls_tx.div_int; // 1.5 bit time
   }
 
+  PIO tx_pio = NULL;
+  pio_sm_hw_t *tx_sm = NULL;
+  uint32_t tx_stall_mask = 0;
+  io_rw_32 *tx_ctrl_set = NULL;
+  uint32_t tx_launch_mask = 0;
+  uint32_t bus_mask = 0;
+  uint32_t idle_j = 0;
+  if (direct_fs_ack) {
+    tx_pio = pp->pio_usb_tx;
+    tx_sm = &tx_pio->sm[pp->sm_tx];
+    tx_stall_mask = 1u << (PIO_FDEBUG_TXSTALL_LSB + pp->sm_tx);
+    uint32_t const tx_enable_mask = 1u << pp->sm_tx;
+    tx_ctrl_set = hw_set_alias(&tx_pio->ctrl);
+    tx_launch_mask = tx_enable_mask | (tx_enable_mask << PIO_CTRL_CLKDIV_RESTART_LSB);
+    idle_j = 1u << fs_ack_root->pin_dm;
+    bus_mask = (1u << fs_ack_root->pin_dp) | idle_j;
+    __asm volatile("" : "+r"(tx_ctrl_set), "+r"(tx_launch_mask),
+                        "+r"(bus_mask), "+r"(idle_j));
+  }
+
   if (!pio_usb_bus_wait_for_rx_start(pp)) {
+    return -1;
+  }
+  if (direct_fs_ack && !prepare_fs_ack(pp, tx_stall_mask)) {
     return -1;
   }
 
   // Timing Critical: use local variable to reduce de-reference
   PIO pio_usb_rx = pp->pio_usb_rx;
   uint sm_rx =  pp->sm_rx;
+  uint32_t const rx_empty_mask = 1u << (PIO_FSTAT_RXEMPTY_LSB + sm_rx);
   uint8_t *usb_rx_buffer = pp->usb_rx_buffer;
 
   // Timeout in seven microseconds. That is enough time to receive one byte at low speed.
   // This is to detect packets without an EOP because the device was unplugged.
   uint32_t start = get_time_us_32();
   while (1) {
-    if (pio_sm_get_rx_fifo_level(pio_usb_rx, sm_rx)) {
+    if (!(pio_usb_rx->fstat & rx_empty_mask)) {
       uint8_t data = pio_sm_get(pio_usb_rx, sm_rx) >> 24;
       if (idx < rx_buf_len) {
         usb_rx_buffer[idx] = data;
@@ -232,11 +384,8 @@ int __no_inline_not_in_flash_func(pio_usb_bus_receive_packet_and_handshake)(
       start = get_time_us_32(); // reset timeout when a byte is received
 
       if (idx >= 2) {
-        crc_prev2 = crc_prev;
-        crc_prev = crc;
+        // Skip SYNC and PID. Include the two received CRC bytes.
         crc = update_usb_crc16(crc, data);
-        crc_receive = (crc_receive >> 8) | (data << 8);
-        crc_match = ((crc_receive ^ 0xffff) == crc_prev2);
       }
       idx++;
     } else if ((pio_usb_rx->irq & IRQ_RX_COMP_MASK) != 0) {
@@ -247,23 +396,43 @@ int __no_inline_not_in_flash_func(pio_usb_bus_receive_packet_and_handshake)(
       }
 
       if (handshake == USB_PID_ACK) {
-        // Only ACK if crc matches
-        if (idx >= 4 && crc_match) {
-          pio_usb_bus_usb_transfer(pp, ack_encoded, 5);
+        // A valid DATA packet leaves this residue before the final XOR.
+        if (idx >= 4 && crc == crc16_usb_residue) {
+          if (direct_fs_ack) {
+            if (!wait_for_fs_ack_start(bus_mask, idle_j)) break;
+            *tx_ctrl_set = tx_launch_mask;
+            wait_for_fs_ack_end(tx_pio, tx_sm, tx_stall_mask);
+            restore_fs_tx(pp, true);
+          } else {
+            usb_transfer(pp, ack_encoded, 5, false);
+          }
           return idx - 4;
         }
       } else if (handshake == USB_PID_NAK) {
-        pio_usb_bus_usb_transfer(pp, nak_encoded, 5);
+        usb_transfer(pp, nak_encoded, 5, false);
       } else {
-        pio_usb_bus_usb_transfer(pp, stall_encoded, 5);
+        usb_transfer(pp, stall_encoded, 5, false);
       }
       break;
     } else if (get_time_us_32() - start > 7) {
-      return -1; // device is probably unplugged
+      break; // device is probably unplugged
     }
   }
 
+  if (direct_fs_ack) {
+    restore_fs_tx(pp, false);
+  }
   return -1;
+}
+
+int __no_inline_not_in_flash_func(pio_usb_bus_receive_packet_and_handshake)(
+    pio_port_t *pp, uint8_t handshake) {
+  return receive_packet_and_handshake(pp, handshake, false, NULL);
+}
+
+int __no_inline_not_in_flash_func(pio_usb_bus_receive_fs_packet_and_ack)(
+    pio_port_t *pp, const root_port_t *root) {
+  return receive_packet_and_handshake(pp, USB_PID_ACK, true, root);
 }
 
 static __always_inline void add_pio_host_rx_program(PIO pio,
@@ -396,6 +565,16 @@ void pio_usb_bus_init(pio_port_t *pp, const pio_usb_configuration_t *c,
   // pre-encode handshake packets
   uint8_t raw_packet[] = {USB_SYNC, USB_PID_ACK};
   pio_usb_ll_encode_tx_data(raw_packet, 2, ack_encoded);
+  // Slot 4 emits the first K and wraps to slot 1, which emits the next J
+  // before consuming a FIFO symbol. The FIFO must start with the third bit.
+  const uint32_t padding = (PIO_USB_TX_ENCODED_DATA_K << 2) |
+                           PIO_USB_TX_ENCODED_DATA_K;
+  for (uint i = 0; i < sizeof(ack_encoded); i++) {
+    const uint32_t next = i + 1 < sizeof(ack_encoded)
+                              ? ack_encoded[i + 1] >> 4
+                              : padding;
+    ack_tail_words[i] = ((uint32_t)ack_encoded[i] << 28) | (next << 24);
+  }
   raw_packet[1] = USB_PID_NAK;
   pio_usb_ll_encode_tx_data(raw_packet, 2, nak_encoded);
   raw_packet[1] = USB_PID_STALL;

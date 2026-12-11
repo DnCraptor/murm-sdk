@@ -78,9 +78,18 @@ void frank_video_set_framebuffer(const uint8_t *fb);
 void frank_video_set_vsync_callback(void (*fn)(void));
 /* 256 RGB triplets, `stride` bytes apart; shown from the next vertical blank */
 void frank_video_set_palette(const uint8_t *rgb, int stride);
-/* DVI: no HDMI data islands, so no sound over HDMI (for sinks that refuse the
- * packets). Default false: HDMI with audio and info frames. Before start. */
+/* DVI: no HDMI data islands, preambles or guard bands, so no sound over HDMI
+ * (for sinks that refuse the packets); the timing unchanged. Default false:
+ * HDMI with audio and info frames. Any time: taken from the next frame.
+ * frank_audio_init sets it: HDMI only while the sound goes to HDMI. A
+ * FRANK_HDMI_DVI build is DVI whatever is asked. */
 void frank_video_set_dvi(bool dvi);
+/* DVI for the rest of this boot, whatever frank_video_set_dvi asks, and no
+ * HDMI sound (frank_audio_available(FRANK_AUDIO_HDMI) false): for a key held
+ * at power-on when the sink shows nothing (FRANK Apple: DEL). Any time. */
+void frank_video_force_dvi(void);
+/* forced (or a FRANK_HDMI_DVI build) */
+bool frank_video_dvi_forced(void);
 /* Starts the output, its IRQ bound to the calling core (core 1). */
 void frank_video_start(void);
 /* Starts the output on the calling core (core 1) and never returns: idle (in

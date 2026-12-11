@@ -164,6 +164,8 @@ static volatile bool stop_req, stopped, started;
 // DVI mode: when true, disables all HDMI Data Islands (pure DVI output, no audio)
 // Some monitors have trouble syncing with HDMI Data Islands
 static bool dvi_mode = false; // Default to HDMI mode (full features with audio)
+/* frank-sdk: asked for, taken at the top of a frame (or at once before the start) */
+static volatile bool dvi_req;
 
 static uint16_t blank_line[MODE_MAX_H_ACTIVE] __attribute__((aligned(4)));
 static psxv_line_t next_line;
@@ -188,41 +190,28 @@ static psxv_vsync_cb_t vsync_callback = NULL;
 // Command Lists
 // ============================================================================
 
-// Pure DVI command lists (no Data Islands), filled for the mode by build_cmdlists()
-static uint32_t vblank_line_vsync_off[9], vblank_line_vsync_on[9];
+/* Pure DVI command lists, filled for the mode by build_cmdlists(): the HDMI
+ * lines' commands and lengths (build_line), the data island, its preamble and
+ * the video preamble and guard band sent as control symbols (DnCraptor's
+ * murm386 HSTX driver). Short lists of their own (9 words) made every line's
+ * DMA end early: the line IRQ came late and the ping-pong broke (frank-apple
+ * on M2: late IRQs, then a hang). */
+static uint32_t vblank_line_vsync_off[128], vblank_line_vsync_on[128];
+static uint32_t vblank_line_vsync_off_len, vblank_line_vsync_on_len;
 // Active video line for DVI mode (no Data Island, just sync + pixels)
-static uint32_t vactive_line_dvi[9];
+static uint32_t vactive_line_dvi[128];
 /* the same with the left margin sent as black by the HSTX (PSXV_LINE_DOUBLE_LM) */
-static uint32_t vactive_line_dvi_lm[11];
+static uint32_t vactive_line_dvi_lm[128];
+static uint32_t vactive_line_dvi_len, vactive_line_dvi_lm_len;
+
+static uint32_t build_line(uint32_t *buf, const uint32_t *di_words, bool vsync, bool active, bool lm, bool dvi);
 
 static void build_cmdlists(void)
 {
-    for (int v = 0; v < 2; v++) {
-        uint32_t *l = v ? vblank_line_vsync_on : vblank_line_vsync_off;
-        uint32_t h0 = v ? SYNC_V0_H0 : SYNC_V1_H0, h1 = v ? SYNC_V0_H1 : SYNC_V1_H1;
-        l[0] = HSTX_CMD_RAW_REPEAT | MODE_H_FRONT_PORCH;
-        l[1] = h1;
-        l[2] = HSTX_CMD_NOP;
-        l[3] = HSTX_CMD_RAW_REPEAT | MODE_H_SYNC_WIDTH;
-        l[4] = h0;
-        l[5] = HSTX_CMD_NOP;
-        l[6] = HSTX_CMD_RAW_REPEAT | (MODE_H_BACK_PORCH + MODE_H_ACTIVE_PIXELS);
-        l[7] = h1;
-        l[8] = HSTX_CMD_NOP;
-    }
-    for (int lm = 0; lm < 2; lm++) {
-        uint32_t *l = lm ? vactive_line_dvi_lm : vactive_line_dvi;
-        memcpy(l, vblank_line_vsync_off, 6 * sizeof *l);
-        l[6] = HSTX_CMD_RAW_REPEAT | MODE_H_BACK_PORCH;
-        l[7] = SYNC_V1_H1;
-        if (lm) {
-            l[8] = HSTX_CMD_TMDS_REPEAT | PSXV_LM_OUT;
-            l[9] = 0;
-            l[10] = HSTX_CMD_TMDS | (MODE_H_ACTIVE_PIXELS - PSXV_LM_OUT);
-        } else {
-            l[8] = HSTX_CMD_TMDS | MODE_H_ACTIVE_PIXELS;
-        }
-    }
+    vblank_line_vsync_off_len = build_line(vblank_line_vsync_off, NULL, false, false, false, true);
+    vblank_line_vsync_on_len = build_line(vblank_line_vsync_on, NULL, true, false, false, true);
+    vactive_line_dvi_len = build_line(vactive_line_dvi, NULL, false, true, false, true);
+    vactive_line_dvi_lm_len = build_line(vactive_line_dvi_lm, NULL, false, true, true, true);
 }
 
 static uint32_t vactive_di_ping[128], vactive_di_pong[128], vactive_di_null[128], vactive_di_null_lm[128];
@@ -283,13 +272,13 @@ static void __scratch_x("") hstx_resync(void)
     set_dma_size(ch_ping, DMA_SIZE_32);
     set_dma_size(&dma_hw->ch[DMACH_PONG], DMA_SIZE_32);
     ch_ping->read_addr = (uintptr_t)vblank_line_vsync_off;
-    ch_ping->transfer_count = count_of(vblank_line_vsync_off);
+    ch_ping->transfer_count = vblank_line_vsync_off_len;
 
     // 6. Configure DMA PONG for the NEXT line (Line 1)
     // This ensures that when PING finishes and chains to PONG, PONG is ready.
     dma_channel_hw_t *ch_pong = &dma_hw->ch[DMACH_PONG];
     ch_pong->read_addr = (uintptr_t)vblank_line_vsync_off; // Line 1 is also blank
-    ch_pong->transfer_count = count_of(vblank_line_vsync_off);
+    ch_pong->transfer_count = vblank_line_vsync_off_len;
 
     // 7. Re-enable HSTX then start DMA
     hstx_ctrl_hw->csr |= HSTX_CTRL_CSR_EN_BITS;
@@ -309,10 +298,16 @@ static uint32_t build_line_with_di(uint32_t *buf, const uint32_t *di_words, bool
 
 static uint32_t __not_in_flash_func(build_line_with_di_lm)(uint32_t *buf, const uint32_t *di_words, bool vsync, bool active, bool lm)
 {
+    return build_line(buf, di_words, vsync, active, lm, false);
+}
+
+/* dvi: the same commands, nothing of HDMI's in them (di_words unused) */
+static uint32_t __not_in_flash_func(build_line)(uint32_t *buf, const uint32_t *di_words, bool vsync, bool active, bool lm, bool dvi)
+{
     uint32_t *p = buf;
     uint32_t sync_h0 = vsync ? SYNC_V0_H0 : SYNC_V1_H0;
     uint32_t sync_h1 = vsync ? SYNC_V0_H1 : SYNC_V1_H1;
-    uint32_t preamble = vsync ? PREAMBLE_V0_H0 : PREAMBLE_V1_H0;
+    uint32_t preamble = dvi ? sync_h0 : vsync ? PREAMBLE_V0_H0 : PREAMBLE_V1_H0;
 
     *p++ = HSTX_CMD_RAW_REPEAT | MODE_H_FRONT_PORCH;
     *p++ = sync_h1;
@@ -324,7 +319,7 @@ static uint32_t __not_in_flash_func(build_line_with_di_lm)(uint32_t *buf, const 
 
     *p++ = HSTX_CMD_RAW | W_DATA_ISLAND;
     for (int i = 0; i < W_DATA_ISLAND; i++)
-        *p++ = di_words[i];
+        *p++ = dvi ? sync_h0 : di_words[i];
     *p++ = HSTX_CMD_NOP;
 
     *p++ = HSTX_CMD_RAW_REPEAT | SYNC_AFTER_DI;
@@ -333,7 +328,7 @@ static uint32_t __not_in_flash_func(build_line_with_di_lm)(uint32_t *buf, const 
 
     if (active) {
         // HDMI 1.3a Section 5.2.2: Video Data Period requires preamble and guard band
-        uint32_t video_preamble = vsync ? VIDEO_PREAMBLE_V0_H1 : VIDEO_PREAMBLE_V1_H1;
+        uint32_t video_preamble = dvi ? sync_h1 : vsync ? VIDEO_PREAMBLE_V0_H1 : VIDEO_PREAMBLE_V1_H1;
 
         // Control period (back porch minus preamble and guard band)
         *p++ = HSTX_CMD_RAW_REPEAT | (MODE_H_BACK_PORCH - W_VIDEO_PREAMBLE - W_VIDEO_GUARD_BAND);
@@ -347,7 +342,7 @@ static uint32_t __not_in_flash_func(build_line_with_di_lm)(uint32_t *buf, const 
 
         // Video Guard Band (2 pixels)
         *p++ = HSTX_CMD_RAW_REPEAT | W_VIDEO_GUARD_BAND;
-        *p++ = VIDEO_GUARD_BAND;
+        *p++ = dvi ? sync_h1 : VIDEO_GUARD_BAND;
 
         // Active video pixels (PSXV_LINE_DOUBLE_LM: a black margin first)
         if (lm) {
@@ -397,7 +392,7 @@ static inline void __scratch_x("") video_output_handle_vsync(dma_channel_hw_t *c
     if (dvi_mode) {
         // Pure DVI: simple vsync line without Data Islands
         ch->read_addr = (uintptr_t)vblank_line_vsync_on;
-        ch->transfer_count = count_of(vblank_line_vsync_on);
+        ch->transfer_count = vblank_line_vsync_on_len;
         if (v_scanline == MODE_V_FRONT_PORCH) {
             psxv_frame_count++;
             {
@@ -440,7 +435,7 @@ static inline void __scratch_x("")
     if (dvi_mode) {
         // Pure DVI: simple active line without Data Islands
         ch->read_addr = lm ? (uintptr_t)vactive_line_dvi_lm : (uintptr_t)vactive_line_dvi;
-        ch->transfer_count = lm ? count_of(vactive_line_dvi_lm) : count_of(vactive_line_dvi);
+        ch->transfer_count = lm ? vactive_line_dvi_lm_len : vactive_line_dvi_len;
     } else {
         uint32_t *buf = dma_pong ? vactive_di_ping : vactive_di_pong;
         const uint32_t *di_words = hstx_di_queue_get_audio_packet();
@@ -467,7 +462,7 @@ static inline void __scratch_x("")
         (void)dma_pong;
         (void)v_scanline;
         ch->read_addr = (uintptr_t)vblank_line_vsync_off;
-        ch->transfer_count = count_of(vblank_line_vsync_off);
+        ch->transfer_count = vblank_line_vsync_off_len;
     } else {
         if (send_acr) {
             ch->read_addr = (uintptr_t)vblank_acr_vsync_off;
@@ -559,6 +554,8 @@ static void __scratch_x("") dma_irq_handler_body(void)
         return;
     }
 
+    if (v_scanline == 0 && !vactive_cmdlist_posted)
+        dvi_mode = dvi_req;
     scanline_state_t state;
     get_scanline_state(v_scanline, &state);
     if (!(state.active_video && vactive_cmdlist_posted))
@@ -712,7 +709,9 @@ int __not_in_flash_func(psxv_out_h)(void) { return MODE_V_ACTIVE_LINES; }
 
 void psxv_set_dvi_mode(bool enabled)
 {
-    dvi_mode = enabled;
+    dvi_req = enabled;
+    if (!started)
+        dvi_mode = enabled;
 }
 
 bool psxv_get_dvi_mode(void)
@@ -786,13 +785,13 @@ void psxv_start(void)
     dma_channel_config c = dma_channel_get_default_config(DMACH_PING);
     channel_config_set_chain_to(&c, DMACH_PONG);
     channel_config_set_dreq(&c, DREQ_HSTX);
-    dma_channel_configure(DMACH_PING, &c, &hstx_fifo_hw->fifo, vblank_line_vsync_off, count_of(vblank_line_vsync_off),
+    dma_channel_configure(DMACH_PING, &c, &hstx_fifo_hw->fifo, vblank_line_vsync_off, vblank_line_vsync_off_len,
                           false);
 
     c = dma_channel_get_default_config(DMACH_PONG);
     channel_config_set_chain_to(&c, DMACH_PING);
     channel_config_set_dreq(&c, DREQ_HSTX);
-    dma_channel_configure(DMACH_PONG, &c, &hstx_fifo_hw->fifo, vblank_line_vsync_off, count_of(vblank_line_vsync_off),
+    dma_channel_configure(DMACH_PONG, &c, &hstx_fifo_hw->fifo, vblank_line_vsync_off, vblank_line_vsync_off_len,
                           false);
 
     dma_hw->ints0 = (1U << DMACH_PING) | (1U << DMACH_PONG);

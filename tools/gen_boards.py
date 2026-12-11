@@ -324,7 +324,7 @@ def doc(b, owner, bases):
              + f", flash ≤ {c['flash_mhz']} MHz" + (f" (RXDELAY {c['flash_rxdelay']})" if "flash_rxdelay" in c else ""))
     con = b.get("console", {})
     u = con.get("uart")
-    L.append(f"- **Console:** {'USB CDC' if con.get('default') == 'usb' else 'UART'} by default"
+    L.append(f"- **Console:** {dict(usb='USB CDC', none='none').get(con.get('default'), 'UART')} by default"
              + (f"; UART{u['inst']} TX GPIO{u['tx']} / RX GPIO{u['rx']}" if u else ""))
     if b.get("video", {}).get("hdmi"):
         h = b["video"]["hdmi"]

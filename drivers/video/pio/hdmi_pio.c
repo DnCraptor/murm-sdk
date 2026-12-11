@@ -99,11 +99,16 @@ typedef struct {
 static uint16_t head[2][8] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t isl_null[2][ISLAND_ENTRIES] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t isl_slot[2][ISLAND_ENTRIES] __attribute__((section(".scratch_y.hdmi")));
-/* frank-sdk: DVI, no data islands: the island's place filled with the sync
- * control symbol (for sinks that refuse HDMI packets; no sound then) */
+/* frank-sdk: DVI, nothing of HDMI's (murm386's HSTX driver, DnCraptor): the
+ * island's place filled with the sync control symbol, its preamble and the
+ * video's preamble and guard band with the blank one; the line's layout and
+ * timing unchanged. For sinks that refuse HDMI packets; no sound then. Taken
+ * at the start of the vertical blank, so a frame is one or the other. */
+static uint16_t head_dvi[2][8] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t isl_dvi[2][ISLAND_ENTRIES] __attribute__((section(".scratch_y.hdmi")));
+static uint16_t rest_active_dvi[54] __attribute__((section(".scratch_y.hdmi")));
 static volatile bool dvi_only;
-void hdmi_pio_set_dvi(bool on) { dvi_only = on; }
+static bool dvi_now;
 static uint16_t rest_active[54] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t rest_blank[2][54] __attribute__((section(".scratch_y.hdmi")));
 static uint16_t blank_px[2] __attribute__((section(".scratch_y.hdmi")));
@@ -368,13 +373,14 @@ static void __not_in_flash_func(prepare_line)(uint32_t line, uint32_t slot) {
     int blank = line >= ACTIVE_LINES;
     int vs = line >= VSYNC_FIRST && line < VSYNC_FIRST + 2;
     uint32_t hv = vs ? 0 : 2; /* in the island: HSYNC asserted (low) */
+    if (line == ACTIVE_LINES) dvi_now = dvi_only;
 
     /* the packet, if any: the info frames and the clock regeneration on
      * some blanking lines, audio as due */
     audio_accum += audio_step;
     const hstx_packet_t *pkt = NULL;
     hstx_packet_t audio;
-    if (dvi_only)
+    if (dvi_now)
         pkt = NULL;
     else if (blank && !vs && line == ACTIVE_LINES + 1)
         pkt = &pkt_avi;
@@ -389,12 +395,12 @@ static void __not_in_flash_func(prepare_line)(uint32_t line, uint32_t slot) {
     }
     if (audio_accum > 8u << 16) audio_accum = 8u << 16; /* never a burst */
 
-    set_block(&b[0], head[vs], 8, ctrl_quiet);
+    set_block(&b[0], dvi_now ? head_dvi[vs] : head[vs], 8, ctrl_quiet);
     if (pkt) {
         encode_island(E_SLOT + slot * ISLAND_ENTRIES, pkt, hv);
         set_block(&b[1], isl_slot[slot], ISLAND_ENTRIES, ctrl_quiet);
     } else {
-        set_block(&b[1], dvi_only ? isl_dvi[vs] : isl_null[vs], ISLAND_ENTRIES, ctrl_quiet);
+        set_block(&b[1], dvi_now ? isl_dvi[vs] : isl_null[vs], ISLAND_ENTRIES, ctrl_quiet);
     }
     if (!blank && hires) {
         uint16_t *row = hi_rows[line & 3];
@@ -403,7 +409,7 @@ static void __not_in_flash_func(prepare_line)(uint32_t line, uint32_t slot) {
             convert_row_hires(row, src);
         else
             for (int i = 0; i < ROW_PIXELS; i++) row[i] = 0;
-        set_block(&b[2], rest_active, 54, ctrl_irq);
+        set_block(&b[2], dvi_now ? rest_active_dvi : rest_active, 54, ctrl_irq);
         set_block(&b[3], row, ROW_PIXELS, ctrl_quiet);
     } else if (!blank) {
         uint16_t *row = rows[(line >> 1) & 1];
@@ -414,7 +420,7 @@ static void __not_in_flash_func(prepare_line)(uint32_t line, uint32_t slot) {
             else
                 for (int i = 0; i < ROW_PIXELS; i++) row[i] = 0;
         }
-        set_block(&b[2], rest_active, 54, ctrl_irq);
+        set_block(&b[2], dvi_now ? rest_active_dvi : rest_active, 54, ctrl_irq);
         set_block(&b[3], row, ROW_PIXELS, ctrl_quiet);
     } else {
         set_block(&b[2], rest_blank[vs], 54, ctrl_irq);
@@ -525,6 +531,7 @@ static void make_tables(void) {
     for (int vs = 0; vs < 2; vs++) {
         fill16(head[vs], IDX(E_BLANK + vs), 4);
         fill16(head[vs] + 4, IDX(E_PRE_DATA + vs), 4);
+        fill16(head_dvi[vs], IDX(E_BLANK + vs), 8);
         for (int k = 0; k < ISLAND_ENTRIES; k++) isl_null[vs][k] = IDX(E_NULL + vs * ISLAND_ENTRIES + k);
         for (int k = 0; k < ISLAND_ENTRIES; k++) isl_dvi[vs][k] = IDX(E_HSYNC + vs);
         fill16(rest_blank[vs], IDX(E_HSYNC + vs), 30);
@@ -539,6 +546,8 @@ static void make_tables(void) {
     fill16(rest_active + 30, IDX(E_BLANK), 19);
     fill16(rest_active + 49, IDX(E_PRE_VIDEO), 4);
     rest_active[53] = IDX(E_GUARD_VIDEO);
+    memcpy(rest_active_dvi, rest_active, sizeof rest_active);
+    fill16(rest_active_dvi + 49, IDX(E_BLANK), 5);
 
     /* 44.1 kHz: ACR N 6272, CTS 28000 at 25.2 MHz; 640x480 is VIC 1 */
     hstx_packet_set_acr(&pkt_acr, 6272, 28000);
@@ -650,6 +659,15 @@ void psxv_init(void) {
 
     prepare_line(0, 0);
     prepare_line(1, 1);
+}
+
+void hdmi_pio_set_dvi(bool on) {
+    dvi_only = on;
+    if (!running) { /* before the start: the two lines made already too */
+        dvi_now = on;
+        prepare_line(0, 0);
+        prepare_line(1, 1);
+    }
 }
 
 void psxv_start(void) {

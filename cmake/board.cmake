@@ -93,38 +93,52 @@ if(NOT _nes STREQUAL "")
 endif()
 
 # The USB host for frank_input: native (the board's USB port), pio (PIO-USB on
-# usb.pio_usb_dp), or none. The native port cannot be the host and the CDC
-# console at once: with the USB console the default is PIO-USB where the board
-# has it, else none; with the UART console, the native port.
-if(FRANK_BOARD_PIO_USB_DP AND (FRANK_CONSOLE STREQUAL "usb" OR NOT FRANK_BOARD_USB_NATIVE STREQUAL "host"))
+# usb.pio_usb_dp), both (pico-speccy's ZERO2: native and PIO-USB at once), or
+# none. The native port cannot be the host and the CDC console at once: with
+# the USB console the default is PIO-USB where the board has it, else none;
+# without it, both ports where the board has both, else the native port with
+# the UART console.
+if(FRANK_BOARD_PIO_USB_DP AND FRANK_BOARD_USB_NATIVE STREQUAL "host" AND NOT FRANK_CONSOLE STREQUAL "usb")
+    set(_host_default both)
+elseif(FRANK_BOARD_PIO_USB_DP AND (FRANK_CONSOLE STREQUAL "usb" OR NOT FRANK_BOARD_USB_NATIVE STREQUAL "host"))
     set(_host_default pio)
 elseif(FRANK_BOARD_USB_NATIVE STREQUAL "host" AND FRANK_CONSOLE STREQUAL "uart")
     set(_host_default native)
 else()
     set(_host_default none)
 endif()
-set(FRANK_USB_HOST "${_host_default}" CACHE STRING "USB host: native, pio or none")
-set_property(CACHE FRANK_USB_HOST PROPERTY STRINGS native pio none)
-if(FRANK_USB_HOST STREQUAL "native" AND FRANK_CONSOLE STREQUAL "usb")
-    message(FATAL_ERROR "frank-sdk: the native USB port cannot be the host and the console: FRANK_CONSOLE=uart, or FRANK_USB_HOST=pio")
+set(FRANK_USB_HOST "${_host_default}" CACHE STRING "USB host: native, pio, both or none")
+set_property(CACHE FRANK_USB_HOST PROPERTY STRINGS native pio both none)
+if((FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "both") AND FRANK_CONSOLE STREQUAL "usb")
+    message(FATAL_ERROR "frank-sdk: the native USB port cannot be the host and the console: FRANK_CONSOLE=uart or none, or FRANK_USB_HOST=pio")
+endif()
+if(FRANK_USB_HOST STREQUAL "both" AND NOT FRANK_BOARD_USB_NATIVE STREQUAL "host")
+    message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD}'s native USB port is not a host (boards/*.yaml usb.native)")
 endif()
 # PIO-USB takes a whole PIO: where the board gives it PS/2's instance
 # (boards/z0.yaml: "pio_usb: 1, only when PS/2 is compiled out"), a PIO-USB
 # build has no PS/2 (frank-test's FRANK_NO_PS2). With both, PIO-USB found no
 # room and no USB keyboard worked (frank-idtech1 on the Waveshare PiZero).
 _frank_board_get(_pio_ps2 pio ps2)
-if(FRANK_USB_HOST STREQUAL "pio" AND FRANK_BOARD_HAS_PS2 AND NOT _pio_ps2 STREQUAL "" AND _pio_ps2 STREQUAL FRANK_BOARD_PIO_PIO_USB)
+if((FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both") AND FRANK_BOARD_HAS_PS2 AND NOT _pio_ps2 STREQUAL "" AND _pio_ps2 STREQUAL FRANK_BOARD_PIO_PIO_USB)
     set(FRANK_BOARD_HAS_PS2 OFF)
     set(FRANK_NO_PS2 ON)
     message(STATUS "frank-sdk: PIO-USB takes PIO${_pio_ps2}, PS/2's: no PS/2 in this build")
 endif()
+if((FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both") AND NOT FRANK_BOARD_PIO_USB_DP)
+    message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD} has no PIO-USB pins (boards/*.yaml usb.pio_usb_dp)")
+endif()
 if(FRANK_USB_HOST STREQUAL "pio")
-    if(NOT FRANK_BOARD_PIO_USB_DP)
-        message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD} has no PIO-USB pins (boards/*.yaml usb.pio_usb_dp)")
-    endif()
     # Pico-PIO-USB (sekigon-gonnoc, MIT): TinyUSB's rp2040 family script picks it
-    # up from here at pico_sdk_init() and makes tinyusb_pico_pio_usb (frank-dos)
+    # up from here at pico_sdk_init() and makes tinyusb_pico_pio_usb (frank-dos).
+    # Not with both: hcd_pio_usb.c is then only built by usb_hcd_pio_wrap.c.
     set(PICO_PIO_USB_PATH ${FRANK_SDK_DIR}/drivers/input/pio_usb)
+endif()
+# TinyUSB 0.21 with pico-speccy's patches (drivers/input/tinyusb/VENDORED.md),
+# not the SDK's 0.18: both ports as hosts need its usbh.c
+set(PICO_TINYUSB_PATH ${FRANK_SDK_DIR}/drivers/input/tinyusb)
+if(FRANK_USB_HOST STREQUAL "both")
+    set(CFG_TUH_RPI_PIO_USB 1)
 endif()
 
 string(TOLOWER "${FRANK_BOARD}" _bl)

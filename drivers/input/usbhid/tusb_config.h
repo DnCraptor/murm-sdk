@@ -1,6 +1,7 @@
 /*
  * TinyUSB Configuration for USB Host HID (Keyboard)
- * Host on the native USB port, or on PIO-USB when CFG_TUH_RPI_PIO_USB=1
+ * Host on the native USB port, or on PIO-USB when CFG_TUH_RPI_PIO_USB=1,
+ * or on both (FRANK_USB_HOST == 3, usb_hcd_router.c)
  *
  * With the host on the native port there is no USB CDC stdio (use the
  * UART); with it on PIO-USB the native port carries the CDC console.
@@ -24,7 +25,8 @@ extern "C" {
 #define CFG_TUSB_MCU OPT_MCU_RP2040
 #endif
 
-// RHPort number used for host: 0 = native USB port, 1 = PIO-USB
+// RHPort number used for host: 0 = native USB port, 1 = PIO-USB. With both
+// ports as hosts (FRANK_USB_HOST == 3) it is PIO-USB's, the native one is 0.
 #ifndef CFG_TUH_RPI_PIO_USB
 #define CFG_TUH_RPI_PIO_USB 0
 #endif
@@ -75,11 +77,15 @@ extern "C" {
 // Host event queue; hub + composite device enumeration posts bursts
 #define CFG_TUH_TASK_QUEUE_SZ 64
 
-// Max number of devices (hub + devices behind it)
+// Max number of devices (hub + devices behind it), and of hubs: one on each
+// port with both ports as hosts
+#if FRANK_USB_HOST == 3
+#define CFG_TUH_DEVICE_MAX 8
+#define CFG_TUH_HUB 2
+#else
 #define CFG_TUH_DEVICE_MAX 6
-
-// Enable hub support for USB keyboards connected via hub
 #define CFG_TUH_HUB 1
+#endif
 
 // Max number of HID interfaces (composite keyboards use several)
 #define CFG_TUH_HID 8

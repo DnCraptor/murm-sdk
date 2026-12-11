@@ -18,7 +18,8 @@ clocks:                 # PSRAM untuned on this board: 504 / 4 = 126 MHz, derive
   flash_mhz: 126
   flash_rxdelay: 5
 console:
-  default: usb          # the debug UART (GPIO0/1) is not on its header
+  default: none         # both USB ports are hosts (FRANK_CONSOLE=usb: the CDC console on the
+                        # native port, the host on PIO-USB); the debug UART (GPIO0/1) is not on its header
   uart: {inst: 0, tx: 0, rx: 1}
 usb: {native: host, pio_usb_dp: 28}   # "PIO-USB" USB-C socket, D- = GPIO29
 video:

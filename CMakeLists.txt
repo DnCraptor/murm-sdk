@@ -143,6 +143,13 @@ endif()
 if(FRANK_HDMI_BACKEND STREQUAL "pio" AND FRANK_BOARD_VIDEO_BACKEND STREQUAL "hstx")
     target_compile_definitions(frank_video INTERFACE FRANK_VIDEO_USE_PIO=1)
 endif()
+# DVI on the HDMI back-end (hstx or pio), as murm386's HSTX driver does it: the
+# same lines with nothing of HDMI's in them, so no HDMI sound. Without it the
+# link is DVI only while the sound is not on HDMI (frank_audio).
+option(FRANK_HDMI_DVI "HDMI back-end in DVI for good (no data islands, no HDMI sound)" OFF)
+if(FRANK_HDMI_DVI AND FRANK_VIDEO_OUT STREQUAL "hdmi" AND NOT FRANK_HDMI_BACKEND STREQUAL "murm")
+    target_compile_definitions(frank_video INTERFACE FRANK_VIDEO_DVI=1)
+endif()
 if(NOT FRANK_VIDEO_OUT STREQUAL "hdmi")
     # no HDMI sources
 elseif(FRANK_HDMI_BACKEND STREQUAL "murm")
@@ -194,7 +201,7 @@ function(frank_firmware target)
         pico_enable_stdio_uart(${target} 0)
         target_sources(${target} PRIVATE ${FRANK_SDK_DIR}/drivers/input/usbhid/usb_console.c)
         target_compile_definitions(${target} PRIVATE FRANK_CONSOLE_USB=1 USB_CDC_CONSOLE=1)
-        target_link_libraries(${target} tinyusb_device)
+        target_link_libraries(${target} tinyusb_device pico_unique_id)
     elseif(FRANK_CONSOLE STREQUAL "usb")
         pico_enable_stdio_usb(${target} 1)
         pico_enable_stdio_uart(${target} 0)
@@ -463,15 +470,29 @@ if(FRANK_BOARD_HAS_NESPAD)
     target_include_directories(frank_input INTERFACE ${FRANK_SDK_DIR}/drivers/input/nespad)
 endif()
 set(_hid ${FRANK_SDK_DIR}/drivers/input/usbhid)
-if(FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "pio")
+if(FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both")
     target_sources(frank_input INTERFACE
         ${_hid}/hid_app.c ${_hid}/hid_mouse.c ${_hid}/hid_pad_layout.c ${_hid}/hid_ri.c ${_hid}/hid_rip.c ${_hid}/xinput_host.c)
     target_include_directories(frank_input INTERFACE ${_hid})
-    target_link_libraries(frank_input INTERFACE tinyusb_host tinyusb_board hardware_dma)
+    target_link_libraries(frank_input INTERFACE tinyusb_host hardware_dma)
     if(FRANK_USB_HOST STREQUAL "pio")
         target_compile_definitions(frank_input INTERFACE FRANK_USB_HOST=2 CFG_TUH_RPI_PIO_USB=1
             PIO_USB_DP_PIN=${FRANK_BOARD_PIO_USB_DP} PIO_USB_PIO=${FRANK_BOARD_PIO_PIO_USB})
         target_link_libraries(frank_input INTERFACE tinyusb_pico_pio_usb)
+    elseif(FRANK_USB_HOST STREQUAL "both")
+        # both ports as hosts (pico-speccy's ZERO2): each host driver compiled
+        # once more with its hcd_* renamed, usb_hcd_router.c the real hcd_*.
+        # Pico-PIO-USB is built here, not by TinyUSB's family script.
+        set(_pu ${FRANK_SDK_DIR}/drivers/input/pio_usb/src)
+        target_sources(frank_input INTERFACE
+            ${_hid}/usb_hcd_router.c ${_hid}/usb_hcd_native_wrap.c ${_hid}/usb_hcd_pio_wrap.c
+            ${_pu}/pio_usb.c ${_pu}/pio_usb_host.c ${_pu}/pio_usb_device.c ${_pu}/usb_crc.c)
+        target_include_directories(frank_input INTERFACE ${_pu} ${PICO_TINYUSB_PATH}/src)
+        target_compile_definitions(frank_input INTERFACE FRANK_USB_HOST=3 CFG_TUH_RPI_PIO_USB=1 PIO_USB_USE_TINYUSB
+            PIO_USB_DP_PIN=${FRANK_BOARD_PIO_USB_DP} PIO_USB_PIO=${FRANK_BOARD_PIO_PIO_USB})
+        target_link_libraries(frank_input INTERFACE hardware_pio pico_multicore)
+        pico_generate_pio_header(frank_input ${_pu}/usb_tx.pio)
+        pico_generate_pio_header(frank_input ${_pu}/usb_rx.pio)
     else()
         target_compile_definitions(frank_input INTERFACE FRANK_USB_HOST=1)
     endif()

@@ -33,17 +33,23 @@ frank_firmware(myfw)                          # the platform, linker script, con
 | `FRANK_ALLOW_UNSTABLE` | ON: build for a board marked `status: unstable` (TW) | OFF |
 | `FRANK_CONSOLE` | `usb` (CDC on the native port), `uart`, `none` | the board's |
 | `FRANK_RUNTIME_BOARD` | `ON`, `OFF` | `ON` for GA, GB, XT |
-| `FRANK_USB_HOST` | `native`, `pio`, `none` | PIO-USB where the board has it and the console is USB; the native port with a UART console; else none |
+| `FRANK_USB_HOST` | `native`, `pio`, `both` (the native port and PIO-USB, pico-speccy's), `none` | PIO-USB where the board has it and the console is USB; both where the board has both and the console is not USB (Z0); the native port with a UART console; else none |
 | `frank_linker_script(t LAUNCHER_KB n)` | in CMake, after `frank_firmware` | not a launcher: with it the firmware runs from the top n KB of a 16 MB flash and can write and start UF2 firmware below it (`frank/launch.h`, frank-kickstart's scheme) |
 | `FRANK_USB_MSC` | `ON`, `OFF` | `OFF`: with `ON` (and a USB host) a USB stick on the host port is FatFs volume `1:` (`frank_usb_disk_*`, `frank/storage.h`) |
 | `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (504 MHz only: [why](gotchas/composite-504-only.md)) | `hdmi` |
 | `FRANK_VGA_BACKEND` | `hstx` (DispHSTX, GPIO12-19), `pio` (any pins) | `hstx` where the ladder is on GPIO12-19, else `pio` |
 | `FRANK_HDMI_BACKEND` | `hstx`, `pio`, `murm` (plain DVI over PIO, murm386's: for older DVI monitors; no HDMI sound, 320x240 only, clk_sys 252, 378 or 504 MHz) | the board's (PIO is the only one off GPIO12-19) |
+| `FRANK_HDMI_DVI` | `ON`, `OFF` | `OFF`: the HDMI link only while the sound is on HDMI (`frank_audio`), plain DVI otherwise; `ON`: the HDMI back-end (hstx or pio) in plain DVI for good, no HDMI sound: the same lines with no data islands, preambles or guard bands (DnCraptor's murm386 HSTX driver), every mode and clock of the back-end |
 | `FRANK_CPU_MHZ`, `FRANK_PSRAM_MHZ`, `FRANK_FLASH_MHZ`, `FRANK_*_RXDELAY` | | the board file's (tuned values) |
 
 The native USB port cannot be the console and the host at once: the build refuses
-`FRANK_CONSOLE=usb` with `FRANK_USB_HOST=native`. With the host on PIO-USB the USB console
-is frank-dos's dual-role one (TinyUSB device + host).
+`FRANK_CONSOLE=usb` with `FRANK_USB_HOST=native` or `both`. With the host on PIO-USB the
+USB console is frank-dos's dual-role one (TinyUSB device + host). Z0's default is `both`
+and no console; `FRANK_CONSOLE=usb` gives the bench build (the CDC console on the native
+port, the host on PIO-USB).
+
+TinyUSB is frank-sdk's own 0.21 with pico-speccy's patches (`drivers/input/tinyusb`,
+[VENDORED.md](../drivers/input/tinyusb/VENDORED.md)), not the SDK's 0.18.
 
 ## Boards found at run time
 
