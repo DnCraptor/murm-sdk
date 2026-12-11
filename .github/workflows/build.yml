@@ -46,6 +46,9 @@ jobs:
       matrix:
         include:
           - {board: M1P1, example: hello, opts: ""}   # RP2040 platform bring-up
+          - {board: M2P1, example: hello, opts: ""}
+          - {board: PCP1, example: hello, opts: ""}
+          - {board: Z0P1, example: hello, opts: ""}
           - {board: M1P1, example: flash, opts: ""}
           - {board: M1P2, example: flash, opts: ""}
           - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}

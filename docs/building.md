@@ -29,7 +29,7 @@ frank_firmware(myfw)                          # the platform, linker script, con
 
 | Option | Values | Default |
 |---|---|---|
-| `FRANK_BOARD` | M1P1 (RP2040 platform/hello), M1P2 M2P2 NA NB SL SB FZ FN Z0P2 PCP2 TW AF OL, or GA GB XT (run time) | (required) |
+| `FRANK_BOARD` | M1P1 M2P1 PCP1 Z0P1 (RP2040 platform/hello; PIO-USB pending), M1P2 M2P2 NA NB SL SB FZ FN Z0P2 PCP2 TW AF OL, or GA GB XT (run time) | (required) |
 | `FRANK_ALLOW_UNSTABLE` | ON: build for a board marked `status: unstable` (TW) | OFF |
 | `FRANK_CONSOLE` | `usb` (CDC on the native port), `uart`, `none` | the board's |
 | `FRANK_RUNTIME_BOARD` | `ON`, `OFF` | `ON` for GA, GB, XT |

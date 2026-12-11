@@ -1,0 +1,40 @@
+# M2P1: Murmulator 2.0 carrier with a Raspberry Pi Pico (RP2040).
+# Platform/hello first; video, audio and input drivers are ported separately.
+id: M2P1
+name: Murmulator 2 pinout, Pico (M2P1)
+covers: [Murmulator 2, M2P1]
+mcu: rp2040
+role: single
+sources:
+  - pico-nes boards/murmulator2.h
+  - pico-gameboy boards/murmulator2.h (module flash size and PWM GP10/11)
+  - boards/m2p2.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)
+flash: {bytes: 2M}      # stock Pico; override PICO_FLASH_SIZE_BYTES for larger modules
+clocks:
+  cpu_mhz: 252
+  vreg: 1.30
+  flash_mhz: 66
+console:
+  default: usb
+  uart: {inst: 0, tx: 0, rx: 1}
+usb: {native: host}
+video:
+  hdmi: {backend: pio, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+  vga: {base: 12}
+  composite: {base: 12}
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 5}
+audio:
+  i2s: {data: 9, bclk: 10, lrck: 11, dac: TDA1387}
+  pwm: {beeper: 9, right: 10, left: 11}
+ps2: {kbd_clk: 2, kbd_dat: 3, mouse_clk: 0, mouse_dat: 1}
+nespad: {clk: 20, latch: 21, data: 26, data2: 27}
+led: {plain: 25}
+pio:
+  video: 1
+  ps2: 0
+  i2s: 0
+  nespad: 0
+shared:
+  - [console.uart, ps2.mouse]
+  - [audio.i2s, audio.pwm]
+  - [video.hdmi, video.vga, video.composite]

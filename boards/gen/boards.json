@@ -987,6 +987,212 @@
    }
   }
  },
+ "M2P1": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   },
+   "pwm": {
+    "beeper": 9,
+    "left": 11,
+    "right": 10
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 252,
+   "flash_mhz": 66,
+   "vreg": 1.3
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "Murmulator 2",
+   "M2P1"
+  ],
+  "flash": {
+   "bytes": "2M"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "10": [
+    "audio.i2s",
+    "audio.pwm"
+   ],
+   "11": [
+    "audio.i2s",
+    "audio.pwm"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "20": [
+    "nespad"
+   ],
+   "21": [
+    "nespad"
+   ],
+   "25": [
+    "led"
+   ],
+   "26": [
+    "nespad"
+   ],
+   "27": [
+    "nespad"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "4": [
+    "sd"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "9": [
+    "audio.i2s",
+    "audio.pwm"
+   ]
+  },
+  "id": "M2P1",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2040",
+  "name": "Murmulator 2 pinout, Pico (M2P1)",
+  "nespad": {
+   "clk": 20,
+   "data": 26,
+   "data2": 27,
+   "latch": 21
+  },
+  "pio": {
+   "i2s": 0,
+   "nespad": 0,
+   "ps2": 0,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0
+  },
+  "ps2": {
+   "kbd_clk": 2,
+   "kbd_dat": 3,
+   "mouse_clk": 0,
+   "mouse_dat": 1
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.mouse"
+   ],
+   [
+    "audio.i2s",
+    "audio.pwm"
+   ],
+   [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ]
+  ],
+  "sources": [
+   "pico-nes boards/murmulator2.h",
+   "pico-gameboy boards/murmulator2.h (module flash size and PWM GP10/11)",
+   "boards/m2p2.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)"
+  ],
+  "usb": {
+   "native": "host"
+  },
+  "video": {
+   "composite": {
+    "base": 12
+   },
+   "hdmi": {
+    "backend": "pio",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
  "M2P2": {
   "audio": {
    "i2s": {
@@ -1915,6 +2121,182 @@
    }
   }
  },
+ "PCP1": {
+  "audio": {
+   "pwm": {
+    "left": 28,
+    "right": 27
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 252,
+   "flash_mhz": 66,
+   "vreg": 1.3
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "Olimex RP2040-PICO-PC",
+   "PCp1"
+  ],
+  "flash": {
+   "bytes": "2M"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "20": [
+    "nespad"
+   ],
+   "21": [
+    "nespad"
+   ],
+   "22": [
+    "sd"
+   ],
+   "25": [
+    "led"
+   ],
+   "27": [
+    "audio.pwm"
+   ],
+   "28": [
+    "audio.pwm"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "4": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "8": [
+    "nespad"
+   ],
+   "9": [
+    "nespad"
+   ]
+  },
+  "id": "PCP1",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2040",
+  "name": "Olimex PICO-PC (Pico)",
+  "nespad": {
+   "clk": 8,
+   "data": 20,
+   "data2": 21,
+   "latch": 9
+  },
+  "pio": {
+   "nespad": 0,
+   "ps2": 0,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0
+  },
+  "ps2": {
+   "kbd_clk": 0,
+   "kbd_dat": 1,
+   "mouse_clk": 2,
+   "mouse_dat": 3
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 22,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.kbd"
+   ],
+   [
+    "video.hdmi",
+    "video.vga"
+   ]
+  ],
+  "sources": [
+   "pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8)",
+   "pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28)",
+   "boards/pcp2.yaml (shared carrier pinout and HDMI lane order)"
+  ],
+  "usb": {
+   "native": "host"
+  },
+  "video": {
+   "hdmi": {
+    "backend": "pio",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
  "PCP2": {
   "audio": {
    "pwm": {
@@ -2602,6 +2984,177 @@
   "sources": [
    "frank-test boards/frank_xt8086.h, boards/fleet/xt8086.yaml"
   ]
+ },
+ "Z0P1": {
+  "audio": {
+   "i2s": {
+    "bclk": 12,
+    "dac": "external module",
+    "data": 11,
+    "lrck": 13
+   },
+   "pwm": {
+    "right": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 252,
+   "flash_mhz": 66,
+   "vreg": 1.3
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 1,
+    "rx": 5,
+    "tx": 4
+   }
+  },
+  "covers": [
+   "Waveshare RP2040-PiZero",
+   "Z0P1"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JVSI"
+  },
+  "gpio": {
+   "0": [
+    "ps2"
+   ],
+   "1": [
+    "ps2"
+   ],
+   "10": [
+    "nespad"
+   ],
+   "11": [
+    "audio.i2s",
+    "audio.pwm"
+   ],
+   "12": [
+    "audio.i2s"
+   ],
+   "13": [
+    "audio.i2s"
+   ],
+   "18": [
+    "sd"
+   ],
+   "19": [
+    "sd"
+   ],
+   "20": [
+    "sd"
+   ],
+   "21": [
+    "sd"
+   ],
+   "22": [
+    "video.hdmi"
+   ],
+   "23": [
+    "video.hdmi"
+   ],
+   "24": [
+    "video.hdmi"
+   ],
+   "25": [
+    "video.hdmi"
+   ],
+   "26": [
+    "video.hdmi"
+   ],
+   "27": [
+    "video.hdmi"
+   ],
+   "28": [
+    "video.hdmi"
+   ],
+   "29": [
+    "video.hdmi"
+   ],
+   "4": [
+    "console.uart"
+   ],
+   "5": [
+    "console.uart"
+   ],
+   "6": [
+    "usb.pio_usb"
+   ],
+   "7": [
+    "nespad",
+    "usb.pio_usb"
+   ],
+   "8": [
+    "nespad"
+   ],
+   "9": [
+    "nespad"
+   ]
+  },
+  "id": "Z0P1",
+  "mcu": "rp2040",
+  "name": "Waveshare RP2040-PiZero",
+  "nespad": {
+   "clk": 7,
+   "data": 9,
+   "data2": 10,
+   "latch": 8
+  },
+  "pio": {
+   "i2s": 0,
+   "nespad": 0,
+   "pio_usb": 0,
+   "ps2": 0,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0
+  },
+  "ps2": {
+   "kbd_clk": 0,
+   "kbd_dat": 1
+  },
+  "role": "single",
+  "sd": {
+   "clk": 18,
+   "cmd": 19,
+   "dat0": 20,
+   "dat3": 21,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "audio.i2s",
+    "audio.pwm"
+   ],
+   [
+    "nespad",
+    "usb.pio_usb"
+   ]
+  ],
+  "sources": [
+   "pico-nes boards/rp2040pizero.h",
+   "https://files.waveshare.com/wiki/RP2040-PiZero/RP2040-PiZero.pdf"
+  ],
+  "usb": {
+   "native": "host",
+   "pio_usb_dp": 6
+  },
+  "video": {
+   "hdmi": {
+    "backend": "pio",
+    "base": 22,
+    "clk": 28,
+    "data": 22,
+    "invert_pairs": false,
+    "rgb_not_bgr": false
+   }
+  }
  },
  "Z0P2": {
   "audio": {

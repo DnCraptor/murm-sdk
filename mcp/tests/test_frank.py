@@ -29,7 +29,7 @@ def test_generated_files_are_current():
     assert r.returncode == 0, r.stderr
 
 
-@pytest.mark.parametrize("bid", ["M1P1", "M1P2", "M2P2", "NA", "NB", "SL", "FZ", "FN", "Z0P2", "PCP2", "GA", "GB", "XT"])
+@pytest.mark.parametrize("bid", ["M1P1", "M1P2", "M2P1", "M2P2", "NA", "NB", "SL", "FZ", "FN", "Z0P1", "Z0P2", "PCP1", "PCP2", "GA", "GB", "XT"])
 def test_every_board_checks(bid):
     b = load(bid)
     gen_boards.check(b, gen_boards.pin_claims(b))

@@ -109,7 +109,15 @@ endif()
 # the USB console the default is PIO-USB where the board has it, else none;
 # without it, both ports where the board has both, else the native port with
 # the UART console.
-if(FRANK_BOARD_PIO_USB_DP AND FRANK_BOARD_USB_NATIVE STREQUAL "host" AND NOT FRANK_CONSOLE STREQUAL "usb")
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    # PIO-USB is described in the board file, but its input driver is not
+    # ported to RP2040 yet. Do not take GPIO7 or PIO0 from Z0P1's NES pads.
+    if(FRANK_BOARD_USB_NATIVE STREQUAL "host" AND FRANK_CONSOLE STREQUAL "uart")
+        set(_host_default native)
+    else()
+        set(_host_default none)
+    endif()
+elseif(FRANK_BOARD_PIO_USB_DP AND FRANK_BOARD_USB_NATIVE STREQUAL "host" AND NOT FRANK_CONSOLE STREQUAL "usb")
     set(_host_default both)
 elseif(FRANK_BOARD_PIO_USB_DP AND (FRANK_CONSOLE STREQUAL "usb" OR NOT FRANK_BOARD_USB_NATIVE STREQUAL "host"))
     set(_host_default pio)
@@ -120,6 +128,9 @@ else()
 endif()
 set(FRANK_USB_HOST "${_host_default}" CACHE STRING "USB host: native, pio, both or none")
 set_property(CACHE FRANK_USB_HOST PROPERTY STRINGS native pio both none)
+if(FRANK_BOARD_MCU STREQUAL "rp2040" AND (FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both"))
+    message(FATAL_ERROR "frank-sdk: RP2040 PIO-USB input support is not ported yet")
+endif()
 if((FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "both") AND FRANK_CONSOLE STREQUAL "usb")
     message(FATAL_ERROR "frank-sdk: the native USB port cannot be the host and the console: FRANK_CONSOLE=uart or none, or FRANK_USB_HOST=pio")
 endif()

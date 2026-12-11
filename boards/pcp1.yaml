@@ -1,0 +1,36 @@
+# PCP1: Olimex RP2040-PICO-PC with a stock Pico, not the RP2350pc.
+# Keep the original NES clock on GP8 (PCp2 moves it to GP5 for PSRAM).
+id: PCP1
+name: Olimex PICO-PC (Pico)
+covers: [Olimex RP2040-PICO-PC, PCp1]
+mcu: rp2040
+role: single
+sources:
+  - pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8)
+  - pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28)
+  - boards/pcp2.yaml (shared carrier pinout and HDMI lane order)
+flash: {bytes: 2M}
+clocks:
+  cpu_mhz: 252
+  vreg: 1.30
+  flash_mhz: 66
+console:
+  default: usb
+  uart: {inst: 0, tx: 0, rx: 1}
+usb: {native: host}
+video:
+  hdmi: {backend: pio, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+  vga: {base: 12}
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 22}
+audio:
+  pwm: {right: 27, left: 28}
+ps2: {kbd_clk: 0, kbd_dat: 1, mouse_clk: 2, mouse_dat: 3}
+nespad: {clk: 8, latch: 9, data: 20, data2: 21}
+led: {plain: 25}
+pio:
+  video: 1
+  ps2: 0
+  nespad: 0
+shared:
+  - [console.uart, ps2.kbd]
+  - [video.hdmi, video.vga]

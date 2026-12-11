@@ -9,12 +9,15 @@ hard-won lessons, and MCP servers that build, flash and check firmware on the be
 | `M2P2` | `m2p2-` | FRANK M2 / Murmulator 2.0 pinout (FRANK, PGA, MegaFRANK, miniFRANK) | HDMI (HSTX or PIO), VGA, composite | I2S, PWM, HDMI | USB, PS/2, NES |
 | `M1P2` | `m1p2-` | Murmulator 1.x + Pico 2 ("M1P2") | HDMI (PIO) | I2S, PWM, HDMI | USB, PS/2, NES |
 | `M1P1` | `m1p1-` | Murmulator 1.x + Pico (RP2040); platform/hello bring-up | pending | pending | pending |
+| `M2P1` | `m2p1-` | Murmulator 2.0 + Pico (RP2040); platform/hello bring-up | pending | pending | pending |
 | `NA` + `SL` | `na-` / `sl-` | FRANK Next rev A (1.xx), master + slave (`NX` before) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
 | `NB` + `SB` | `nb-` / `sb-` | FRANK Next rev B (2.xx), master + slave; no board built yet (the slave's link is wired mirrored: drivers/link's reversed layout) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
 | `FZ` | `fz-` | FRANK Z0 | HDMI (HSTX) | TLV320 (I2S), PCM5122 DAC HAT, HDMI | PIO-USB |
 | `FN` | `fn-` | FRANK Nano | HDMI (HSTX) | HDMI | PIO-USB |
 | `Z0P2` | `z0p2-` | Waveshare RP2350-PiZero | HDMI (PIO) | PCM5122 DAC HAT, I2S module, PWM, HDMI | USB / PIO-USB (PS/2 when not PIO-USB), NES |
+| `Z0P1` | `z0p1-` | Waveshare RP2040-PiZero; platform/hello bring-up | pending | pending | pending |
 | `PCP2` | `PCp2-` | Olimex PICO-PC + Pico 2 | HDMI (HSTX), VGA | PWM, HDMI | USB, PS/2, NES |
+| `PCP1` | `PCp1-` | Olimex PICO-PC + Pico (RP2040); platform/hello bring-up | pending | pending | pending |
 | `TW` | `tw-` | UKTailwind Pico Computer 3 — **unstable** (does not run 504 MHz; cmake refuses it unless `-DFRANK_ALLOW_UNSTABLE=ON`) | HDMI (HSTX) | PCM5102A (I2S), HDMI | USB (hub); PS/2, NES on its I/O header |
 | `OL` | `ol-` | Olimex RP2350pc (its own RP2350B; not the PICO-PC carrier) | HDMI (HSTX, its own pair order) | ES8311 (I2S), HDMI | USB (hub) |
 | `AF` | `af-` | Adafruit Fruit Jam (not yet run here) | HDMI (HSTX) | TLV320 (I2S), HDMI | PIO-USB |
