@@ -5,7 +5,7 @@ Hardware validation is pending; start at the board default 252 MHz / 1.30 V.
 
 | Target | UF2 name | PIO HDMI | PIO DVI (murm) | PIO VGA | Composite |
 |---|---|---|---|---|---|
-| M1P1 | `m1p1_<name>.uf2` | yes | yes | yes | no pinout |
+| M1P1 | `m1p1_<name>.uf2` | yes | yes | yes | PAL / NTSC |
 | M2P1 | `m2p1_<name>.uf2` | yes | yes | yes | PAL / NTSC |
 | PCP1 | `pcp1_<name>.uf2` | yes | yes | yes | no pinout |
 | Z0P1 | `z0p1_<name>.uf2` | yes | yes | no analog VGA pinout | no pinout |
@@ -41,7 +41,7 @@ in SRAM and do not disable interrupts on the video core while scan-out runs.
 For full HDMI and murm, clk_sys must be at least 252 MHz and a multiple of
 126 MHz; only 252 MHz is the initial bring-up target. A 640x480 byte-per-pixel
 framebuffer will not fit in RP2040 SRAM: use a row callback for hi-res mode.
-The `murm` back-end remains 320x240 only. Composite on M2P1 uses one SM,
+The `murm` back-end remains 320x240 only. Composite on M1P1 and M2P1 uses one SM,
 three DMA channels and a claimed hardware timer alarm. Its existing encoder
 is unmodified; 252 MHz throughput still needs hardware validation. RP2350's
 504 MHz restriction is retained. See [the UAT matrix](rp2040-uat.md).

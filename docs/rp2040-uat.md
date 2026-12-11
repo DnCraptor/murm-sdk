@@ -24,8 +24,8 @@ own build directory; UF2 files with unique names are copied to `uat-rp2040/`.
 | `video-dvi` | yes | yes | yes | yes |
 | `video-murm` | yes | yes | yes | yes |
 | `video-vga` | yes | yes | yes | — |
-| `video-ntsc` | — | yes | — | — |
-| `video-pal` | — | yes | — | — |
+| `video-ntsc` | yes | yes | — | — |
+| `video-pal` | yes | yes | — | — |
 
 ## Test sequence
 
@@ -49,7 +49,7 @@ own build directory; UF2 files with unique names are copied to `uat-rp2040/`.
 5. **VGA:** use the VGA connector and check colours, motion and sync; no
    HDMI tone. Compare `~C video~` counters over ten seconds. Do not use the
    VGA build on a PiZero without an analog ladder.
-6. **Composite (M2P1 only):** use the composite output and select the matching
+6. **Composite (M1P1 and M2P1):** use the composite output and select the matching
    TV standard. Test NTSC and PAL separately. Check picture, motion, colour,
    and sync, not HDMI audio. `~C stat~` counts fields (~60/s NTSC, ~50/s PAL).
    `~C video~` reports the same count plus FIFO stalls, maximum timer IRQ time

@@ -18,7 +18,7 @@ hard-won lessons, and MCP servers that build, flash and check firmware on the be
 | `OL` | Olimex RP2350pc (its own RP2350B; not the PICO-PC carrier) | HDMI (HSTX, its own pair order) | ES8311 (I2S), HDMI | USB (hub) |
 | `AF` | Adafruit Fruit Jam (not yet run here) | HDMI (HSTX) | TLV320 (I2S), HDMI | PIO-USB |
 | `GA`, `GB`, `XT` | any board of the package, found at run time (frank-test's images; XT = xt8086, no console) | the firmware's | the firmware's | the firmware's |
-| `M1P1`, `M2P1`, `PCP1`, `Z0P1` | the same carriers (Murmulator 1.x, 2.0, Olimex PICO-PC, Waveshare RP2040-PiZero) with an RP2040 Pico; bring-up, not yet run here ([RP2040 video](docs/rp2040-video.md)) | HDMI, DVI (PIO); VGA (not Z0P1); composite (M2P1) | pending | pending |
+| `M1P1`, `M2P1`, `PCP1`, `Z0P1` | the same carriers (Murmulator 1.x, 2.0, Olimex PICO-PC, Waveshare RP2040-PiZero) with an RP2040 Pico; bring-up, not yet run here ([RP2040 video](docs/rp2040-video.md)) | HDMI, DVI (PIO); VGA (not Z0P1); composite (M1P1, M2P1) | pending | pending |
 | `HOST` | the desktop (SDL2): `cmake -S host -DAPP_DIR=...` | window | SDL | keyboard, mouse |
 
 Every HDMI output carries sound (data islands) or runs as DVI (`frank_video_set_dvi`); a

@@ -656,19 +656,23 @@
    ],
    "10": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "11": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "12": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "13": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "14": [
     "ps2",
@@ -713,19 +717,23 @@
    ],
    "6": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "7": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "8": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "9": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ]
   },
   "id": "M1",
@@ -781,7 +789,8 @@
    ],
    [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    [
     "ps2",
@@ -790,12 +799,16 @@
   ],
   "sources": [
    "frank-dos src/board_config.h BOARD_M1 (images m1p2-*), CMakeLists.txt",
-   "frank-dos drivers/hdmi/hdmi.h (the M1/M2 lane order: clock first, RGB, inverted)"
+   "frank-dos drivers/hdmi/hdmi.h (the M1/M2 lane order: clock first, RGB, inverted)",
+   "pico-nes and pico-gameboy drivers/tv/tv.h and drivers/tv-software/tv-software.h (TV_BASE_PIN 6)"
   ],
   "usb": {
    "native": "host"
   },
   "video": {
+   "composite": {
+    "base": 6
+   },
    "hdmi": {
     "backend": "pio",
     "base": 6,
@@ -852,19 +865,23 @@
    ],
    "10": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "11": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "12": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "13": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "14": [
     "nespad"
@@ -902,19 +919,23 @@
    ],
    "6": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "7": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "8": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ],
    "9": [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ]
   },
   "id": "M1P1",
@@ -962,18 +983,23 @@
    ],
    [
     "video.hdmi",
-    "video.vga"
+    "video.vga",
+    "video.composite"
    ]
   ],
   "sources": [
    "pico-nes boards/murmulator.h, CMakeLists.txt",
    "pico-gameboy boards/murmulator.h, src/clocks.c",
-   "boards/m1.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)"
+   "boards/m1.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)",
+   "pico-nes and pico-gameboy drivers/tv/tv.h and drivers/tv-software/tv-software.h (TV_BASE_PIN 6)"
   ],
   "usb": {
    "native": "host"
   },
   "video": {
+   "composite": {
+    "base": 6
+   },
    "hdmi": {
     "backend": "pio",
     "base": 6,

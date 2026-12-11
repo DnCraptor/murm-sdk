@@ -61,10 +61,13 @@ jobs:
           - {board: M1P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
           - {board: PCP1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: M1P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
+          - {board: M1P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite -DFRANK_TEST_COMPOSITE_PAL=ON"}
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite -DFRANK_TEST_COMPOSITE_PAL=ON"}
           - {board: M1P1, example: flash, opts: ""}
           - {board: M1, example: flash, opts: ""}
+          - {board: M1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
           - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
