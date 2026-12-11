@@ -2,7 +2,9 @@
 
 Hardware validation checkpoint before porting audio, SD, input and the UF2
 launcher. Start with the board defaults (252 MHz, 1.30 V, nominal 66 MHz flash
-limit; actual SSI frequency 63 MHz). The script builds but never flashes.
+limit; actual SSI frequency 63 MHz), except for the RP2040 PAL/NTSC video
+example, which defaults to 396 MHz at 1.30 V (SSI /6, 66 MHz). The script
+builds but never flashes.
 
 From the SDK root:
 
@@ -56,10 +58,11 @@ own build directory; UF2 files with unique names are copied to `uat-rp2040/`.
    and IRQ overruns (handler duration >= 33 us). Overruns do not directly count
    missing scan lines. Compare the counters before and after a ten-second run.
    Long IRQs, increasing stalls or visibly damaged lines are failures to
-   investigate, not evidence that 252 MHz is sufficient.
+   investigate. The composite test clock can be overridden with
+   `--cmake-arg=-DFRANK_TEST_COMPOSITE_CPU_MHZ=378`.
 
 For each board/backend, record the exact UF2 name, boot log, the two counter
 snapshots, monitor/TV and connection, PASS/FAIL, and any visible/audible issue.
-For an initial pass use the normal clock, no additional overclocking. Do not
+Use the test clocks described above, no additional overclocking. Do not
 interpret this example as a test of 640x480 source mode, PS/2, USB host, SD,
 analog audio, runtime video switching or the launcher; those are separate tests.
