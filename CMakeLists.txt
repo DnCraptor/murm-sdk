@@ -31,6 +31,7 @@ string(STRIP "${FRANK_SDK_VERSION}" FRANK_SDK_VERSION)
 add_library(frank_platform INTERFACE)
 target_sources(frank_platform INTERFACE
     ${FRANK_SDK_DIR}/platform/console.c
+    ${FRANK_SDK_DIR}/platform/flash.c
     ${FRANK_SDK_DIR}/platform/heap.c
     ${FRANK_SDK_DIR}/platform/init.c
     ${FRANK_SDK_DIR}/platform/recovery.c

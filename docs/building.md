@@ -18,7 +18,7 @@ frank_firmware(myfw)                          # the platform, linker script, con
 
 | Library | Header | Notes |
 |---|---|---|
-| `frank_platform` | `frank/platform.h` | always: clocks, PSRAM, heap, the console protocol, reboot, watchdog, safe mode, profiler |
+| `frank_platform` | `frank/platform.h`, `frank/flash.h` | always: clocks, PSRAM, heap, [flash storage](flash.md), the console protocol, reboot, watchdog, safe mode, profiler |
 | `frank_video` | `frank/video.h` | 320x240 8-bit rows or a frame buffer, a 256-entry palette; HDMI sound ring |
 | `frank_audio` | `frank/audio.h` | `frank_audio_init(FRANK_AUDIO_AUTO / I2S / PWM / HDMI, rate)`, `frank_audio_write()` |
 | `frank_storage` | `frank/storage.h` | `frank_sd_mount()`, then FatFs (`f_open`...) |
