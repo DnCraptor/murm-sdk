@@ -1,6 +1,6 @@
 # Waveshare RP2350-PiZero. Called Z0 in frank-quake2 / frank-ecat, Z2 in frank-dos.
 # Not FRANK Z0, which is target FZ.
-id: Z0
+id: Z0P2
 name: Waveshare RP2350-PiZero
 covers: [Waveshare RP2350-PiZero]
 mcu: rp2350b

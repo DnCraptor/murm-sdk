@@ -1,7 +1,7 @@
 # frank-sdk example: diag — every driver on the board, one console command each.
 cmake_minimum_required(VERSION 3.19)
 
-set(FRANK_BOARD "M2" CACHE STRING "Board")
+set(FRANK_BOARD "M2P2" CACHE STRING "Board")
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/board.cmake)
 include(${FRANK_SDK_DIR}/pico_sdk_import.cmake)
 

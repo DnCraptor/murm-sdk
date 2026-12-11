@@ -609,7 +609,7 @@
    "frank-test boards/frank_b.h"
   ]
  },
- "M1": {
+ "M1P2": {
   "audio": {
    "i2s": {
     "bclk": 27,
@@ -728,7 +728,7 @@
     "video.vga"
    ]
   },
-  "id": "M1",
+  "id": "M1P2",
   "led": {
    "plain": 25
   },
@@ -809,7 +809,7 @@
    }
   }
  },
- "M2": {
+ "M2P2": {
   "audio": {
    "i2s": {
     "bclk": 10,
@@ -948,7 +948,7 @@
     "audio.pwm"
    ]
   },
-  "id": "M2",
+  "id": "M2P2",
   "led": {
    "plain": 25
   },
@@ -1737,7 +1737,7 @@
    }
   }
  },
- "PC": {
+ "PCP2": {
   "audio": {
    "pwm": {
     "left": 28,
@@ -1848,7 +1848,7 @@
     "nespad"
    ]
   },
-  "id": "PC",
+  "id": "PCP2",
   "led": {
    "plain": 25
   },
@@ -2425,7 +2425,7 @@
    "frank-test boards/frank_xt8086.h, boards/fleet/xt8086.yaml"
   ]
  },
- "Z0": {
+ "Z0P2": {
   "audio": {
    "hat": {
     "bclk": 18,
@@ -2561,7 +2561,7 @@
     "nespad"
    ]
   },
-  "id": "Z0",
+  "id": "Z0P2",
   "mcu": "rp2350b",
   "name": "Waveshare RP2350-PiZero",
   "nespad": {

@@ -181,7 +181,7 @@ target_link_libraries(frank_video INTERFACE hardware_dma hardware_irq hardware_p
 #     reads struct layouts from data files (game ports) takes
 #     frank_no_short_enums(<sources>), and never shares an enum-typed struct
 #     member with SDK or driver code: use uint8_t/uint16_t there (frank-castle);
-#   - the image named <board>_<name>.uf2 next to the usual outputs.
+#   - the image named <prefix>-<name>.uf2 next to the usual outputs.
 function(frank_firmware target)
     cmake_parse_arguments(FW "" "NAME" "" ${ARGN})
     if(NOT FW_NAME)
@@ -229,8 +229,7 @@ function(frank_firmware target)
         -Wl,--wrap=__cxa_allocate_exception
         -Wl,--print-memory-usage
     )
-    string(TOLOWER "${FRANK_BOARD}" _bl)
-    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${_bl}_${FW_NAME}")
+    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${FRANK_BOARD_PREFIX}-${FW_NAME}")
     pico_add_extra_outputs(${target})
 endfunction()
 

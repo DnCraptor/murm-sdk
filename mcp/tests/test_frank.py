@@ -1,6 +1,6 @@
 """frank-sdk checks that need no board: the board generator, the docs server,
 the scaffolder, the ELF lint. `pytest mcp/tests` (the ELF test builds hello for
-M2 and needs the Pico SDK; it is skipped without one)."""
+M2P2 and needs the Pico SDK; it is skipped without one)."""
 import copy
 import json
 import re
@@ -29,21 +29,56 @@ def test_generated_files_are_current():
     assert r.returncode == 0, r.stderr
 
 
-@pytest.mark.parametrize("bid", ["M1", "M2", "NA", "NB", "SL", "FZ", "FN", "Z0", "PC", "GA", "GB", "XT"])
+@pytest.mark.parametrize("bid", ["M1P2", "M2P2", "NA", "NB", "SL", "FZ", "FN", "Z0P2", "PCP2", "GA", "GB", "XT"])
 def test_every_board_checks(bid):
     b = load(bid)
     gen_boards.check(b, gen_boards.pin_claims(b))
 
 
+def rp2040_board_fixture():
+    # A generator test, not a production pin/PIO assignment.
+    return {"id": "TEST2040", "name": "RP2040 test", "mcu": "rp2040",
+            "role": "single", "flash": {"bytes": "2M"},
+            "clocks": {"cpu_mhz": 252, "vreg": 1.30, "flash_mhz": 63},
+            "video": {"hdmi": {"backend": "pio", "base": 6, "clk": 6, "data": 8}},
+            "pio": {"video": 1}}
+
+
+def test_rp2040_header():
+    b = rp2040_board_fixture()
+    bases, owner = gen_boards.check(b, gen_boards.pin_claims(b))
+    h = gen_boards.header(b, bases)
+    assert "pico_board_cmake_set(PICO_PLATFORM, rp2040)" in h
+    assert "#define PICO_FLASH_SPI_CLKDIV 4" in h
+    assert "PICO_RP2350" not in h
+    assert "FRANK_PSRAM" not in h
+    assert "PSRAM:** none" in gen_boards.doc(b, owner, bases)
+
+
+@pytest.mark.parametrize("change, error", [
+    (lambda b: b["pio"].update(video=2), "instance must be 0 or 1"),
+    (lambda b: b["video"]["hdmi"].update(backend="hstx"), "no HSTX"),
+    (lambda b: b.update(psram={"cs": 19}), "no memory-mapped PSRAM"),
+    (lambda b: b["clocks"].update(vreg=1.35), "must not exceed 1.30 V"),
+    (lambda b: b.update(led={"plain": 30}), "does not exist"),
+    (lambda b: b.update(runtime=True), "runtime board fleet"),
+])
+def test_rp2040_invalid_capabilities(change, error):
+    b = rp2040_board_fixture()
+    change(b)
+    with pytest.raises(gen_boards.BoardError, match=error):
+        gen_boards.check(b, gen_boards.pin_claims(b))
+
+
 def test_pin_conflict_is_refused():
-    b = load("M2")
+    b = load("M2P2")
     b["led"] = {"plain": 14}           # an HDMI pin
     with pytest.raises(gen_boards.BoardError, match="GPIO14 claimed"):
         gen_boards.check(b, gen_boards.pin_claims(b))
 
 
 def test_shared_pins_are_allowed():
-    b = load("M2")                     # UART and PS/2 mouse share GPIO0/1
+    b = load("M2P2")                   # UART and PS/2 mouse share GPIO0/1
     gen_boards.check(b, gen_boards.pin_claims(b))
 
 
@@ -61,8 +96,27 @@ def test_pio_window_is_checked():
         gen_boards.check(b, gen_boards.pin_claims(b))
 
 
+@pytest.mark.skipif(not shutil.which("cmake"), reason="no CMake")
+@pytest.mark.parametrize("bid,prefix", [
+    ("m1p2", "m1p2"), ("m2p2", "m2p2"), ("z0p2", "z0p2"),
+    ("PCp2", "PCp2"), ("pcp2", "PCp2"), ("NA", "na"),
+])
+def test_board_filename_prefix(tmp_path, bid, prefix):
+    script = tmp_path / "prefix.cmake"
+    selector = (SDK / "cmake/board.cmake").as_posix()
+    script.write_text(
+        f'set(FRANK_BOARD "{bid}" CACHE STRING "Board")\n'
+        f'include("{selector}")\n'
+        f'if(NOT FRANK_BOARD_PREFIX STREQUAL "{prefix}")\n'
+        '    message(FATAL_ERROR "Unexpected prefix: ${FRANK_BOARD_PREFIX}")\n'
+        'endif()\n'
+    )
+    r = subprocess.run(["cmake", "-P", str(script)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_docs_tools():
-    assert {b["id"] for b in docs_server.list_boards()} >= {"M1", "M2", "NA", "NB", "SL", "FZ", "Z0", "PC"}
+    assert {b["id"] for b in docs_server.list_boards()} >= {"M1P2", "M2P2", "NA", "NB", "SL", "FZ", "Z0P2", "PCP2"}
     assert "link" in docs_server.pin("NA", 43)
     assert "free" in docs_server.pin("NA", 45) or "console" in docs_server.pin("NA", 45)
     assert docs_server.gotchas("QPI")
@@ -73,7 +127,7 @@ def test_docs_tools():
 
 
 def test_scaffold(tmp_path):
-    r = scaffold.new_firmware(str(tmp_path / "fw"), "frank-test-fw", ["NA", "z0"], "a test",
+    r = scaffold.new_firmware(str(tmp_path / "fw"), "frank-test-fw", ["NA", "z0p2"], "a test",
                               features=["video"], sdk="local")
     d = Path(r["path"])
     cm = (d / "CMakeLists.txt").read_text()
@@ -97,9 +151,9 @@ def test_lint_on_hello(tmp_path):
     b = tmp_path / "b"
     sdk = os.environ.get("PICO_SDK_PATH", str(Path.home() / "pico/pico-sdk"))
     subprocess.run(["cmake", "-S", str(SDK / "examples/hello"), "-B", str(b), "-G", "Ninja",
-                    "-DFRANK_BOARD=M2", f"-DPICO_SDK_PATH={sdk}"], check=True, capture_output=True)
+                    "-DFRANK_BOARD=M2P2", f"-DPICO_SDK_PATH={sdk}"], check=True, capture_output=True)
     subprocess.run(["cmake", "--build", str(b)], check=True, capture_output=True)
-    r = lint.check(str(b / "m2_hello.elf"), ["frank_stall_isr_c"])
+    r = lint.check(str(b / "m2p2-hello.elf"), ["frank_stall_isr_c"])
     assert r["ok"], r["findings"]
 
 
@@ -145,7 +199,7 @@ def test_console_falls_back_to_the_probe_uart(monkeypatch):
 
 
 def test_scaffold_full_features(tmp_path):
-    r = scaffold.new_firmware(str(tmp_path / "fw"), "fw-full", ["M2", "NA"], features=["video", "audio", "storage", "input"], sdk="local")
+    r = scaffold.new_firmware(str(tmp_path / "fw"), "fw-full", ["M2P2", "NA"], features=["video", "audio", "storage", "input"], sdk="local")
     d = Path(r["path"])
     cm = (d / "CMakeLists.txt").read_text()
     for lib in ("frank_video", "frank_audio", "frank_storage", "frank_input"):
@@ -155,7 +209,7 @@ def test_scaffold_full_features(tmp_path):
 
 def test_link_only_on_pairs(tmp_path):
     with pytest.raises(Exception, match="no link"):
-        scaffold.new_firmware(str(tmp_path / "fw"), "fw", ["M2"], features=["link"], sdk="local")
+        scaffold.new_firmware(str(tmp_path / "fw"), "fw", ["M2P2"], features=["link"], sdk="local")
 
 
 # ---- the fleet (frank-test's run-time table) ----

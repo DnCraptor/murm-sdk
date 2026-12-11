@@ -6,7 +6,7 @@ Every hardware call has a timeout. Boards are addressed by USB serial number
 
     boards:
       NA: {serial: 0123456789ABCDEF, probe: FEDCBA9876543210}
-      M2: {serial: ...}
+      M2P2: {serial: ...}
     capture: {video: "USB Video", audio: "USB Digital Audio", size: 640x480, fps: 30}
 
 The procedures are the fleet's proven ones (frank-dos flash.sh, frank-ecat's

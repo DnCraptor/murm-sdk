@@ -3,7 +3,7 @@
 A firmware picks its board, includes frank-sdk, links the libraries it uses:
 
 ```cmake
-set(FRANK_BOARD M2 CACHE STRING "Board")
+set(FRANK_BOARD M2P2 CACHE STRING "Board")
 include(frank-sdk/cmake/board.cmake)          # before the SDK
 include(frank-sdk/pico_sdk_import.cmake)
 project(myfw C CXX ASM)
@@ -29,11 +29,11 @@ frank_firmware(myfw)                          # the platform, linker script, con
 
 | Option | Values | Default |
 |---|---|---|
-| `FRANK_BOARD` | M1 M2 NA NB SL SB FZ FN Z0 PC TW AF OL, or GA GB XT (run time) | (required) |
+| `FRANK_BOARD` | M1P2 M2P2 NA NB SL SB FZ FN Z0P2 PCP2 TW AF OL, or GA GB XT (run time) | (required) |
 | `FRANK_ALLOW_UNSTABLE` | ON: build for a board marked `status: unstable` (TW) | OFF |
 | `FRANK_CONSOLE` | `usb` (CDC on the native port), `uart`, `none` | the board's |
 | `FRANK_RUNTIME_BOARD` | `ON`, `OFF` | `ON` for GA, GB, XT |
-| `FRANK_USB_HOST` | `native`, `pio`, `both` (the native port and PIO-USB, pico-speccy's), `none` | PIO-USB where the board has it and the console is USB; both where the board has both and the console is not USB (Z0); the native port with a UART console; else none |
+| `FRANK_USB_HOST` | `native`, `pio`, `both` (the native port and PIO-USB, pico-speccy's), `none` | PIO-USB where the board has it and the console is USB; both where the board has both and the console is not USB (Z0P2); the native port with a UART console; else none |
 | `frank_linker_script(t LAUNCHER_KB n)` | in CMake, after `frank_firmware` | not a launcher: with it the firmware runs from the top n KB of a 16 MB flash and can write and start UF2 firmware below it (`frank/launch.h`, frank-kickstart's scheme) |
 | `FRANK_USB_MSC` | `ON`, `OFF` | `OFF`: with `ON` (and a USB host) a USB stick on the host port is FatFs volume `1:` (`frank_usb_disk_*`, `frank/storage.h`) |
 | `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (504 MHz only: [why](gotchas/composite-504-only.md)) | `hdmi` |
@@ -72,7 +72,7 @@ frank_heap_add_psram(n);                                 // malloc grows into it
 
 | Function | What it does |
 |---|---|
-| `frank_firmware(t [NAME n])` | the platform, the console, the linker script, panic captured, `<board>_<n>.uf2` |
+| `frank_firmware(t [NAME n])` | the platform, the console, the linker script, panic captured, `<prefix>-<n>.uf2` |
 | `frank_linker_script(t STACK_KB n)` | the same linker script with an n KB main stack (4..64, default 32): SRAM back for a firmware that measured its stack. After `frank_firmware()` |
 | `frank_console_wrap_getchar(t)` | every `getchar_timeout_us()` returns only the bytes that are not the protocol; `~BOOT~`, `~RST~` and `~C cmd~` are acted on wherever keys are read. For firmware that reads the console as keys instead of calling `frank_console_poll()` |
 | `frank_no_short_enums(t sources...)` | `-fno-short-enums` for those sources (struct layouts read from data files) |

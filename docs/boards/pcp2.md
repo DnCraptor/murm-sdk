@@ -1,6 +1,6 @@
-# Olimex PICO-PC (Pico 2) — target `PC`
+# Olimex PICO-PC (Pico 2) — target `PCP2`
 
-Generated from [`boards/pc.yaml`](../../boards/pc.yaml) by `tools/gen_boards.py`. Do not edit.
+Generated from [`boards/pcp2.yaml`](../../boards/pcp2.yaml) by `tools/gen_boards.py`. Do not edit.
 
 - **MCU:** RP2350A, role single
 - **Covers:** Olimex PICO-PC

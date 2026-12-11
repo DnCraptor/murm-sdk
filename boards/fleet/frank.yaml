@@ -6,12 +6,12 @@ name: FRANK
 slug: frank
 mcu: any
 role: single
-target: M2
+target: M2P2
 target_differences:
     psram_cs: the PSRAM, if any, is on the module in the socket (module_memory); the M2 target
       looks for it at GP47 (RP2350B) or GP8 (RP2350A) at run time
     pwm_l: frank-test sets pwm_* only on boards with no I2S at all; here PWM reaches the same
-      I2S pins through the audio mux, which is what boards/m2.yaml audio.pwm records
+      I2S pins through the audio mux, which is what boards/m2p2.yaml audio.pwm records
     pwm_r: as pwm_l
 caps:
 - CAP_SD

@@ -10,7 +10,7 @@ cd ~/src/frank-foo
 submodule (`--local` links this checkout instead, until frank-sdk is published), and:
 
 - `CMakeLists.txt`: `cmake/board.cmake` picks the board, `frank_firmware()` adds the platform,
-  the linker script, the console, the image name `<board>_<name>.uf2`; features add
+  the linker script, the console, the image name `<prefix>-<name>.uf2`; features add
   libraries (`video` → `frank_video`);
 - `src/main.c`: the matching example (`hello` or `video`), ready to grow;
 - `build.sh`, `flash.sh`, `release.sh` (every board into `release/`), `version.txt`;

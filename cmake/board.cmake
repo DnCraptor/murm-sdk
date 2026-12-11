@@ -1,6 +1,6 @@
 # frank-sdk — pick the board. Include BEFORE pico_sdk_import.cmake:
 #
-#   set(FRANK_BOARD M2 CACHE STRING "Board")      # or -DFRANK_BOARD=NA
+#   set(FRANK_BOARD M2P2 CACHE STRING "Board")      # or -DFRANK_BOARD=NA
 #   include(frank-sdk/cmake/board.cmake)
 #   include(frank-sdk/pico_sdk_import.cmake)
 #   project(myfw C CXX ASM)
@@ -36,9 +36,17 @@ if(FRANK_BOARD STREQUAL "NX")
     message(WARNING "frank-sdk: FRANK_BOARD=NX is NA now (FRANK Next rev A); rev B is NB")
     set(FRANK_BOARD NA CACHE STRING "Board" FORCE)
 endif()
+# Old build scripts may still use the ambiguous names for Pico 2 targets.
+if(FRANK_BOARD MATCHES "^(M1|M2|PC|Z0)$")
+    set(_old_board "${FRANK_BOARD}")
+    set(FRANK_BOARD "${_old_board}P2" CACHE STRING "Board" FORCE)
+    set(FRANK_BOARD "${_old_board}P2")
+    message(WARNING "frank-sdk: FRANK_BOARD=${_old_board} is now ${FRANK_BOARD}")
+endif()
 if(NOT FRANK_BOARD IN_LIST FRANK_BOARDS)
     message(FATAL_ERROR "frank-sdk: FRANK_BOARD=${FRANK_BOARD} is not one of: ${FRANK_BOARDS}")
 endif()
+set(FRANK_BOARD "${FRANK_BOARD}" CACHE STRING "Board" FORCE)
 set_property(CACHE FRANK_BOARD PROPERTY STRINGS ${FRANK_BOARDS})
 
 # what CMake needs to know of the board
@@ -116,7 +124,7 @@ if(FRANK_USB_HOST STREQUAL "both" AND NOT FRANK_BOARD_USB_NATIVE STREQUAL "host"
     message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD}'s native USB port is not a host (boards/*.yaml usb.native)")
 endif()
 # PIO-USB takes a whole PIO: where the board gives it PS/2's instance
-# (boards/z0.yaml: "pio_usb: 1, only when PS/2 is compiled out"), a PIO-USB
+# (boards/z0p2.yaml: "pio_usb: 1, only when PS/2 is compiled out"), a PIO-USB
 # build has no PS/2 (frank-test's FRANK_NO_PS2). With both, PIO-USB found no
 # room and no USB keyboard worked (frank-idtech1 on the Waveshare PiZero).
 _frank_board_get(_pio_ps2 pio ps2)
@@ -142,7 +150,21 @@ if(FRANK_USB_HOST STREQUAL "both")
 endif()
 
 string(TOLOWER "${FRANK_BOARD}" _bl)
-set(PICO_PLATFORM rp2350 CACHE STRING "" FORCE)
+# Internal board IDs and header filenames are normalized, but firmware
+# filenames use the historical, case-sensitive Murmulator prefixes.
+set(_frank_prefix "${_bl}")
+if(FRANK_BOARD MATCHES "^PCP([12])$")
+    set(_frank_prefix "PCp${CMAKE_MATCH_1}")
+endif()
+set(FRANK_BOARD_PREFIX "${_frank_prefix}" CACHE INTERNAL "Firmware filename prefix" FORCE)
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    set(_frank_platform rp2040)
+elseif(FRANK_BOARD_MCU MATCHES "^rp2350[ab]$")
+    set(_frank_platform rp2350)
+else()
+    message(FATAL_ERROR "frank-sdk: unsupported MCU ${FRANK_BOARD_MCU} on ${FRANK_BOARD}")
+endif()
+set(PICO_PLATFORM "${_frank_platform}" CACHE STRING "" FORCE)
 set(PICO_BOARD "frank_${_bl}" CACHE STRING "Pico board type" FORCE)
 set(PICO_BOARD_HEADER_DIRS "${FRANK_SDK_DIR}/boards/gen" CACHE PATH "" FORCE)
 
