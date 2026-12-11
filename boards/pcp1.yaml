@@ -1,5 +1,5 @@
 # PCP1: Olimex RP2040-PICO-PC with a stock Pico, not the RP2350pc.
-# Keep the original NES clock on GP8 (PCp2 moves it to GP5 for PSRAM).
+# Keep the original NES clock on GP8 (PC, the Pico 2 target, moves it to GP5 for PSRAM).
 id: PCP1
 name: Olimex PICO-PC (Pico)
 covers: [Olimex RP2040-PICO-PC, PCp1]
@@ -8,7 +8,7 @@ role: single
 sources:
   - pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8)
   - pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28)
-  - boards/pcp2.yaml (shared carrier pinout and HDMI lane order)
+  - boards/pc.yaml (shared carrier pinout and HDMI lane order)
 flash: {bytes: 2M}
 clocks:
   cpu_mhz: 252

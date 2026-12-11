@@ -3,9 +3,9 @@
 # BOOTSEL device); probe = the debug probe on it, for the SWD BOOTSEL fallback.
 boards:
   NA: {serial: 0123456789ABCDEF, probe: FEDCBA9876543210}
-#  M2P2: {serial: ...}
+#  M2: {serial: ...}
 # A board under its own bench name builds for its target (psram_unstick):
-#  PGA: {serial: ..., target: M2P2}
+#  PGA: {serial: ..., target: M2}
 #  SL: {probe: 0011223344556677}
 capture:
   video: USB Video            # the MS2109 HDMI stick, by AVFoundation name

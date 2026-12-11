@@ -137,7 +137,9 @@ static hdmi_pio_audio_source_t audio_source;
 
 volatile uint32_t psxv_frame_count;
 volatile uint32_t psxv_irq_us, psxv_irq_max_us, psxv_resyncs;
+#if PICO_RP2040
 volatile uint32_t psxv_fifo_stalls;
+#endif
 
 /* serialized lane symbols (see ser_lane): TERC4 by nibble, a lane each */
 static uint64_t terc_lane[3][16];
@@ -450,11 +452,13 @@ static void __not_in_flash_func(dma_irq)(void) {
     static uint32_t line, slot; /* being sent */
     uint32_t t0 = timer_hw->timerawl;
     dma_hw->ints0 = 1u << DMA_LINE;
+#if PICO_RP2040
     const uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + SM_VIDEO);
     if (PIO_VIDEO->fdebug & stall) {
         PIO_VIDEO->fdebug = stall;
         if (psxv_frame_count) psxv_fifo_stalls++; /* ignore initial pipeline fill */
     }
+#endif
     uint32_t next = line + 1 == TOTAL_LINES ? 0 : line + 1;
     dma_channel_set_read_addr(DMA_CTRL, blocks[slot ^ 1], false);
     uint32_t after = next + 1 == TOTAL_LINES ? 0 : next + 1;
@@ -582,7 +586,9 @@ static void make_tables(void) {
 void psxv_init(void) {
     frank_pio_video_check_tmds();
     hard_assert((uint32_t)hdmi_tab == (uint32_t)pal_tab + 4096);
+#if PICO_RP2040
     hard_assert(((uintptr_t)pal_tab & 0xffffu) + sizeof pal_tab + sizeof hdmi_tab <= 65536u);
+#endif
     make_tables();
 
     for (int i = 0; i < 4; i++) dma_channel_claim(i);

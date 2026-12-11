@@ -8,7 +8,7 @@ role: single
 sources:
   - pico-nes boards/murmulator2.h
   - pico-gameboy boards/murmulator2.h (module flash size and PWM GP10/11)
-  - boards/m2p2.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)
+  - boards/m2.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)
 flash: {bytes: 2M}      # stock Pico; override PICO_FLASH_SIZE_BYTES for larger modules
 clocks:
   cpu_mhz: 252

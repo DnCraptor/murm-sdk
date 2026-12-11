@@ -1,5 +1,5 @@
 # FRANK M2 — the Murmulator 2.0 pinout, which most of the FRANK fleet shares.
-id: M2P2
+id: M2
 name: FRANK M2 (Murmulator 2.0 pinout)
 covers: [FRANK, FRANK PGA, MegaFRANK, miniFRANK, Murmulator 2]
 mcu: rp2350b            # a Pico 2 (RP2350A) in a socketed board: PSRAM CS moves to GPIO8

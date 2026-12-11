@@ -12,4 +12,5 @@ pico_sdk_init()
 add_subdirectory(${FRANK_SDK_DIR} frank-sdk)
 
 add_executable(flash_test main.c)
+target_link_libraries(flash_test frank_flash)
 frank_firmware(flash_test NAME flash)

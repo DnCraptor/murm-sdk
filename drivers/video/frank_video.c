@@ -250,6 +250,7 @@ static void apply_palette(void) {
     for (int i = 0; i < 256; i++)
         graphics_set_palette((uint8_t)i, (uint32_t)pal_rgb[i * 3] << 16 | (uint32_t)pal_rgb[i * 3 + 1] << 8 | pal_rgb[i * 3 + 2]);
 }
+#if PICO_RP2040
 static void cmd_video(const char *args) {
     (void)args;
     printf("video: composite %s, %lu fields, %lu FIFO stalls, timer IRQ %lu us max, %lu overruns\n",
@@ -260,6 +261,9 @@ void frank_video_init(void) {
     extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
     frank_console_add("video", cmd_video, "composite fields, FIFO stalls and timer IRQ time");
 }
+#else
+void frank_video_init(void) {}   /* the output starts with frank_video_start(), on its core */
+#endif
 void frank_video_set_vsync_callback(void (*fn)(void)) { graphics_set_vsync_callback(fn); }
 void frank_video_set_palette(const uint8_t *rgb, int stride) {
     for (int i = 0; i < 256; i++) {
@@ -297,17 +301,21 @@ static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK
 static const uint8_t *__not_in_flash_func(on_row)(uint32_t row) {
     return row_fn ? row_fn(row) : NULL;
 }
+#if PICO_RP2040
 static void cmd_video(const char *args) {
     (void)args;
     printf("video: murm, %lu frames, %lu FIFO stalls, line IRQ %lu us at most\n",
            (unsigned long)hdmi_murm_frame_count, (unsigned long)hdmi_murm_fifo_stalls,
            (unsigned long)hdmi_murm_irq_max_us);
 }
+#endif
 void frank_video_init(void) {
     hdmi_murm_init();
     hdmi_murm_set_row_callback(on_row);
+#if PICO_RP2040
     extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
     frank_console_add("video", cmd_video, "the DVI counters: frames, FIFO stalls, line IRQ time");
+#endif
 }
 void frank_video_set_vsync_callback(void (*fn)(void)) { hdmi_murm_set_vsync_callback(fn); }
 void frank_video_set_palette(const uint8_t *rgb, int stride) { hdmi_murm_set_palette(rgb, stride); }
@@ -488,9 +496,14 @@ static uint32_t __not_in_flash_func(audio_src)(void) {
 
 static void cmd_video(const char *args) {
     (void)args;
+#if PICO_RP2040
     printf("video: pio %dx%d, %lu frames, %lu FIFO stalls, line IRQ %lu us at most (%lu us all told)\n", mode_w, mode_h,
            (unsigned long)psxv_frame_count, (unsigned long)psxv_fifo_stalls,
            (unsigned long)psxv_irq_max_us, (unsigned long)psxv_irq_us);
+#else
+    printf("video: pio %dx%d, %lu frames, line IRQ %lu us at most (%lu us all told)\n", mode_w, mode_h,
+           (unsigned long)psxv_frame_count, (unsigned long)psxv_irq_max_us, (unsigned long)psxv_irq_us);
+#endif
 }
 
 void frank_video_init(void) {

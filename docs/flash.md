@@ -1,6 +1,6 @@
 # Primary flash storage
 
-`frank/flash.h` is part of `frank_platform`, independent of SD/FatFs. It works
+`frank/flash.h` is the `frank_flash` library (`target_link_libraries(fw frank_flash)`), independent of SD/FatFs. It works
 with RP2040 (SSI) and RP2350 (QMI). Offsets are relative to `XIP_BASE`.
 
 ## Capacity and the writable region
@@ -64,11 +64,11 @@ clock settings during an operation.
 ## Hardware example
 
 ```
-cmake -S examples/flash -B build-flash-m1p1 -G Ninja -DFRANK_BOARD=m1p1
+cmake -S examples/flash -B build-flash-m1p1 -G Ninja -DFRANK_BOARD=M1P1
 cmake --build build-flash-m1p1
 ```
 
-Use `m1p2` (or another RP2350 target) to test QMI. On startup the example only
+Use `M1` (or another RP2350 target) to test QMI. On startup the example only
 reads JEDEC and prints the usable range and flash frequency. It then launches
 core 1. `~C flash-info~` repeats the probe with lockout. `~C flash-test ERASE~`
 **destroys the last sector of the writable area**, tests the operations,

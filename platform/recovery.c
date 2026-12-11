@@ -46,8 +46,7 @@ static volatile uint32_t __attribute__((section(".uninitialized_data"))) crash_i
 
 /* Watchdog scratch registers (they survive every reset but a power cycle):
  *   [0] boot guard: BOOT_MAGIC | in-progress 0x100 | failed boots
- *   [5] [6] the last asked-for reboot: caller, 0x5EB00700 | core
- *   [6] STALL_REBOOT_TAG for the RP2350 pre-watchdog recovery reboot */
+ *   [5] [6] the last asked-for reboot: caller, 0x5EB00700 | core */
 #define BOOT_MAGIC 0xF4A10000u
 #if PICO_RP2040
 #define BOOT_WATCHDOG_MS 8000u    /* RP2040-E1: watchdog ticks twice per us */
@@ -57,7 +56,6 @@ static volatile uint32_t __attribute__((section(".uninitialized_data"))) crash_i
 #define MAX_WATCHDOG_MS 16777u
 #endif
 #define REBOOT_TAG 0x5EB00700u
-#define STALL_REBOOT_TAG 0x57A1B007u
 
 /* ---- reboot ---- */
 
@@ -232,7 +230,9 @@ static uint32_t boot_chip_reset, boot_wd_reason, last_crash[12];
 static uint32_t asked_from, asked_tag;
 
 static bool boot_captured;
-static bool boot_watchdog_enable_reset, boot_stall_reset;
+#if PICO_RP2040
+static bool boot_watchdog_enable_reset;
+#endif
 
 /* why this boot happened: read once, at the guard or (without it) the report */
 static void boot_capture(void) {
@@ -246,12 +246,11 @@ static void boot_capture(void) {
     boot_wd_reason = watchdog_hw->reason;
     asked_from = watchdog_hw->scratch[5];
     asked_tag = watchdog_hw->scratch[6];
-    /* Capture the SDK's scratch[4] marker before the boot guard enables a
-     * fresh watchdog. A UF2 restart is not an application watchdog timeout.
-     * On RP2350 also retain the SDK's normal-boot check. */
-    const bool watchdog_reset = watchdog_caused_reboot();
-    boot_watchdog_enable_reset = watchdog_reset && watchdog_enable_caused_reboot();
-    boot_stall_reset = watchdog_reset && asked_tag == STALL_REBOOT_TAG;
+#if PICO_RP2040
+    /* the SDK's scratch[4] marker, before the boot guard starts a fresh
+     * watchdog: picotool's restart after a load is not a hang */
+    boot_watchdog_enable_reset = watchdog_caused_reboot() && watchdog_enable_caused_reboot();
+#endif
     watchdog_hw->scratch[6] = 0;
 }
 
@@ -300,9 +299,13 @@ void frank_report_boot(void) {
         if (boot_chip_reset & why[i].bit) printf(" %s", why[i].name);
     /* CHIP_RESET bits are sticky since power-on; the watchdog's REASON is per reset */
     printf(" (CHIP_RESET 0x%08lx); watchdog: %s\n", (unsigned long)boot_chip_reset,
-           boot_stall_reset ? "stall watcher recovery reboot"
-           : boot_watchdog_enable_reset ? "application watchdog"
-           : boot_wd_reason ? "reset without recovery marker (e.g. software/BOOTSEL)" : "not the cause");
+#if PICO_RP2040
+           boot_watchdog_enable_reset ? "timed out (a hang)"
+           : boot_wd_reason ? "a software reboot, or picotool's restart after a load" : "not the cause");
+#else
+           (boot_wd_reason & 2u) ? "forced (a software reboot)"
+           : (boot_wd_reason & 1u) ? "timed out (a hang, or picotool's restart after a load)" : "not the cause");
+#endif
     if ((asked_tag & 0xFFFFFF00u) == REBOOT_TAG)
         printf("boot: the last reboot was asked for from 0x%08lx on core %lu\n",
                (unsigned long)asked_from, (unsigned long)(asked_tag & 0xFF));
@@ -403,9 +406,6 @@ void __attribute__((used)) __not_in_flash_func(frank_stall_isr_c)(uint32_t *fram
             stall_pc[1] = frame[6];
             stall_pc[2] = frame[5];
         }
-        /* watchdog_reboot(0, 0, ...) clears the SDK's watchdog_enable
-         * marker, so explicitly record this recovery before resetting PSRAM. */
-        watchdog_hw->scratch[6] = STALL_REBOOT_TAG;
         frank_reboot(false);
     }
 #endif
@@ -463,7 +463,11 @@ void frank_stall_watch_start(void) {
     irq_set_exclusive_handler(STALL_IRQ, stall_isr);
     irq_set_priority(STALL_IRQ, 0x40);
     FRANK_RECOVERY_TIMER->alarm[STALL_ALARM] = FRANK_RECOVERY_TIMER->timerawl + STALL_US;
-    hw_set_bits(&FRANK_RECOVERY_TIMER->inte, 1u << STALL_ALARM);
+#if PICO_RP2040
+    hw_set_bits(&FRANK_RECOVERY_TIMER->inte, 1u << STALL_ALARM);   /* the SDK's alarms share it */
+#else
+    FRANK_RECOVERY_TIMER->inte |= 1u << STALL_ALARM;
+#endif
     irq_set_enabled(STALL_IRQ, true);
 }
 
@@ -474,7 +478,11 @@ void frank_prof_core1_init(void) {
 #endif
     irq_set_exclusive_handler(PROF1_IRQ, prof1_isr);
     irq_set_priority(PROF1_IRQ, 0x40);
-    hw_set_bits(&FRANK_RECOVERY_TIMER->inte, 1u << PROF1_ALARM);
+#if PICO_RP2040
+    hw_set_bits(&FRANK_RECOVERY_TIMER->inte, 1u << PROF1_ALARM);   /* the SDK's alarms share it */
+#else
+    FRANK_RECOVERY_TIMER->inte |= 1u << PROF1_ALARM;
+#endif
     irq_set_enabled(PROF1_IRQ, true);
 }
 
@@ -536,12 +544,14 @@ bool frank_prof_dump_if_done(void) {
  * and over for 8 s so a console that opens late still sees it, then BOOTSEL.
  * Returns at once otherwise. */
 void frank_safe_mode_if_hung(void) {
+#if PICO_RP2040
     boot_capture();
-    if (!(boot_watchdog_enable_reset || boot_stall_reset) || crumbs[0] != CRUMB_MAGIC) {
+    if (!boot_watchdog_enable_reset || crumbs[0] != CRUMB_MAGIC) {
+#else
+    if (!watchdog_caused_reboot() || crumbs[0] != CRUMB_MAGIC) {
+#endif
         crumbs[0] = 0;
         crumbs[3] = 0;
-        stall_pc[0] = 0;
-        stall_ring_n = 0;
         return;
     }
     const uint32_t stage = crumbs[1], arg = crumbs[2], ticks = crumbs[3];

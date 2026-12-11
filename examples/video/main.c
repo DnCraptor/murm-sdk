@@ -56,8 +56,8 @@ static void core1_main(void) {
     while (1) __wfi();
 }
 
-/* The plain DVI backend deliberately exports no HDMI audio symbols. */
-#if !FRANK_VIDEO_HDMI_MURM && !FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_DVI
+/* RP2040: the HDMI test tone only where the back-end carries HDMI sound */
+#if !PICO_RP2040 || (!FRANK_VIDEO_HDMI_MURM && !FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_DVI)
 #define VIDEO_TEST_AUDIO 1
 /* ---- the tone: a triangle wave, written ahead into the HDMI audio ring ---- */
 static volatile unsigned tone_hz = 1000;
@@ -109,19 +109,11 @@ int main(void) {
     frank_video_init();
     make_palette();
     frank_video_set_row_callback(row);
-#if FRANK_VIDEO_OUT_COMPOSITE
 #if FRANK_TEST_COMPOSITE_PAL
     frank_video_set_composite_pal(true);
-    const char *tv_system = "PAL";
-#else
-    const char *tv_system = "NTSC";
 #endif
-    frank_launch_core1(core1_main);
-    printf("video: composite %s, 320x240 source\n", tv_system);
-#else
     frank_launch_core1(core1_main);
     printf("video: %s back-end, 320x240 at 640x480@60\n", frank_video_backend());
-#endif
 
     frank_watchdog_start(2000);
     frank_boot_ok();

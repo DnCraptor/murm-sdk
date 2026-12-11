@@ -3,12 +3,12 @@
 The four RP2040 boards use the existing PIO/DMA back-ends. There is no HSTX.
 Hardware validation is pending; start at the board default 252 MHz / 1.30 V.
 
-| Target | File prefix | PIO HDMI | PIO DVI (murm) | PIO VGA | Composite |
+| Target | UF2 name | PIO HDMI | PIO DVI (murm) | PIO VGA | Composite |
 |---|---|---|---|---|---|
-| M1P1 | `m1p1-` | yes | yes | yes | no pinout |
-| M2P1 | `m2p1-` | yes | yes | yes | PAL / NTSC |
-| PCP1 | `PCp1-` | yes | yes | yes | no pinout |
-| Z0P1 | `z0p1-` | yes | yes | no analog VGA pinout | no pinout |
+| M1P1 | `m1p1_<name>.uf2` | yes | yes | yes | no pinout |
+| M2P1 | `m2p1_<name>.uf2` | yes | yes | yes | PAL / NTSC |
+| PCP1 | `pcp1_<name>.uf2` | yes | yes | yes | no pinout |
+| Z0P1 | `z0p1_<name>.uf2` | yes | yes | no analog VGA pinout | no pinout |
 
 Use a separate build directory per board/back-end, for example:
 

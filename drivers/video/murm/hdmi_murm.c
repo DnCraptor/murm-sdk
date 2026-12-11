@@ -126,7 +126,9 @@ static hdmi_murm_row_cb_t row_cb;
 static void (*vsync_cb)(void);
 
 volatile uint32_t hdmi_murm_frame_count;
+#if PICO_RP2040
 volatile uint32_t hdmi_murm_fifo_stalls, hdmi_murm_irq_max_us;
+#endif
 
 /* murm386's TMDS encoder: the 8 bits, XOR or XNOR in bit 8, bit 9 the XNOR's */
 static uint tmds_encoder(const uint8_t d8) {
@@ -319,13 +321,17 @@ static void IRQ_FN(make_line)(uint32_t line, uint32_t slot) {
 /* "ctrl" has loaded "line": a line starts. The next one is ready (made two
  * IRQs ago); this makes the one after it. */
 static void IRQ_FN(dma_irq)(void) {
+#if PICO_RP2040
     const uint32_t t0 = timer_hw->timerawl;
+#endif
     dma_hw->ints0 = 1u << DMA_CTRL;
+#if PICO_RP2040
     const uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + sm_video);
     if (PIO_VIDEO->fdebug & stall) {
         PIO_VIDEO->fdebug = stall;
         if (hdmi_murm_frame_count) hdmi_murm_fifo_stalls++;
     }
+#endif
     const uint32_t line = isr_line + 1 == TOTAL_LINES ? 0 : isr_line + 1;
     const uint32_t seq = isr_seq + 1;
     isr_line = line;
@@ -339,8 +345,10 @@ static void IRQ_FN(dma_irq)(void) {
     }
     const uint32_t next = line + 2 >= TOTAL_LINES ? line + 2 - TOTAL_LINES : line + 2;
     make_line(next, (seq + 2) & 3);
+#if PICO_RP2040
     const uint32_t dt = timer_hw->timerawl - t0;
     if (dt > hdmi_murm_irq_max_us) hdmi_murm_irq_max_us = dt;
+#endif
 }
 
 void hdmi_murm_set_row_callback(hdmi_murm_row_cb_t cb) { row_cb = cb; }

@@ -31,7 +31,9 @@ uint8_t* text_buffer = NULL;
 static const uint8_t *(*tv_row_fn)(uint32_t row);
 static void (*tv_vsync_fn)(void);
 volatile uint32_t tv_fields;
+#if PICO_RP2040
 volatile uint32_t tv_irq_max_us, tv_irq_overruns, tv_fifo_stalls;
+#endif
 #ifndef TV_BORDER_INDEX
 #define TV_BORDER_INDEX 200
 #endif
@@ -1151,6 +1153,7 @@ static uint tv_hw_alarm;
 static uint32_t tv_alarm_interval_us = 33;
 
 static void __not_in_flash_func(tv_alarm_irq_handler)(void) {
+#if PICO_RP2040
     const uint32_t t0 = timer_hw->timerawl;
     timer_hw->intr = 1u << tv_hw_alarm;
     timer_hw->alarm[tv_hw_alarm] = t0 + tv_alarm_interval_us;
@@ -1163,6 +1166,11 @@ static void __not_in_flash_func(tv_alarm_irq_handler)(void) {
         PIO_VIDEO->fdebug = stall;
         if (tv_fields) tv_fifo_stalls++;
     }
+#else
+    timer_hw->intr = 1u << tv_hw_alarm;
+    timer_hw->alarm[tv_hw_alarm] = timer_hw->timerawl + tv_alarm_interval_us;
+    video_timer_callbackTV(NULL);
+#endif
 }
 
 static void tv_alarm_init(uint32_t interval_us) {
@@ -1170,10 +1178,10 @@ static void tv_alarm_init(uint32_t interval_us) {
 #if PICO_RP2040
     tv_hw_alarm = (uint)hardware_alarm_claim_unused(true);
     uint irq_num = hardware_alarm_get_irq_num(tv_hw_alarm);
+    timer_hw->intr = 1u << tv_hw_alarm;
 #else
     uint irq_num = TIMER0_IRQ_0 + tv_hw_alarm;
 #endif
-    timer_hw->intr = 1u << tv_hw_alarm;
     hw_set_bits(&timer_hw->inte, 1u << tv_hw_alarm);
     irq_set_exclusive_handler(irq_num, tv_alarm_irq_handler);
     irq_set_enabled(irq_num, true);

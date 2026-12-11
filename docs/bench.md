@@ -16,7 +16,7 @@ plugs). The serial is the firmware's own (its USB CDC console, and the same in B
 
 ## Flash
 
-`frank flash NA build-na/na-fw.uf2` (or `./flash.sh NX` in a firmware repo):
+`frank flash NA build-na/na_fw.uf2` (or `./flash.sh NX` in a firmware repo):
 
 1. `~BOOT~` on the board's USB CDC console, again every 5 s for 40 s (a firmware still
    booting reads its console late);

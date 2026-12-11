@@ -1,7 +1,7 @@
 #!/bin/bash
 # {{NAME}} — build for one board: ./build.sh [BOARD] [-clean] [-uart]
 #   BOARD: {{BOARDS}} (default {{BOARD0}}), or HOST (SDL2 on this machine); -uart: console on the UART
-# Output: build-<board>/<prefix>-{{NAME}}.uf2
+# Output: build-<board>/<board>_{{NAME}}.uf2
 # SPDX-License-Identifier: {{LICENSE}}
 set -e
 cd "$(dirname "$0")"

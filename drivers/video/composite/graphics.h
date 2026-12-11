@@ -45,9 +45,9 @@ void graphics_set_row_callback(const uint8_t *(*fn)(uint32_t row));
 void graphics_set_vsync_callback(void (*fn)(void));   /* each field */
 void graphics_set_tv_pal(bool pal);                    /* before graphics_init */
 extern volatile uint32_t tv_fields;
-extern volatile uint32_t tv_irq_max_us, tv_irq_overruns, tv_fifo_stalls;
-/* RP2040: start only after graphics_init, set_mode and palette setup. */
 #if PICO_RP2040
+extern volatile uint32_t tv_irq_max_us, tv_irq_overruns, tv_fifo_stalls;
+/* start only after graphics_init, set_mode and palette setup */
 void tv_start_scanout(void);
 #endif
 

@@ -1,19 +1,3 @@
-# == DO NOT EDIT THE FOLLOWING LINES for the Raspberry Pi Pico VS Code Extension to work ==
-if(WIN32)
-    set(USERHOME $ENV{USERPROFILE})
-else()
-    set(USERHOME $ENV{HOME})
-endif()
-set(sdkVersion 2.3.1)
-set(toolchainVersion 15_2_Rel1)
-set(picotoolVersion 2.3.1)
-set(picoVscode ${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake)
-if (EXISTS ${picoVscode})
-    include(${picoVscode})
-endif()
-# ====================================================================================
-set(PICO_BOARD pico CACHE STRING "Board type")
-
 # frank-sdk — libraries and frank_firmware(). add_subdirectory() it after
 # pico_sdk_init(), with cmake/board.cmake included before the SDK (see there).
 #
@@ -29,29 +13,34 @@ string(STRIP "${FRANK_SDK_VERSION}" FRANK_SDK_VERSION)
 
 # ---- the platform: clocks, PSRAM, heap, console, reboot, hang recovery ----
 add_library(frank_platform INTERFACE)
+# RP2040: its own clocks, no PSRAM. The order is the link order of the RAM code
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    set(_clocks clocks_rp2040.c)
+    set(_flash_config)
+    set(_psram psram_none.c)
+    set(_platform_libs hardware_timer)
+    set(_xip_cache)
+else()
+    set(_clocks clocks.c)
+    set(_flash_config flash_config.c)
+    set(_psram psram.c)
+    set(_platform_libs hardware_xip_cache)
+    set(_xip_cache hardware_xip_cache)
+endif()
+list(TRANSFORM _clocks PREPEND ${FRANK_SDK_DIR}/platform/)
+list(TRANSFORM _flash_config PREPEND ${FRANK_SDK_DIR}/platform/)
+list(TRANSFORM _psram PREPEND ${FRANK_SDK_DIR}/platform/)
 target_sources(frank_platform INTERFACE
+    ${_clocks}
     ${FRANK_SDK_DIR}/platform/console.c
-    ${FRANK_SDK_DIR}/platform/flash.c
+    ${_flash_config}
     ${FRANK_SDK_DIR}/platform/heap.c
     ${FRANK_SDK_DIR}/platform/init.c
+    ${_psram}
     ${FRANK_SDK_DIR}/platform/recovery.c
     ${FRANK_SDK_DIR}/platform/dlmalloc_frank.c
     ${FRANK_SDK_DIR}/platform/test_pins.c
 )
-if(FRANK_BOARD_MCU STREQUAL "rp2040")
-    target_sources(frank_platform INTERFACE
-        ${FRANK_SDK_DIR}/platform/clocks_rp2040.c
-        ${FRANK_SDK_DIR}/platform/psram_none.c
-    )
-    target_link_libraries(frank_platform INTERFACE hardware_timer)
-else()
-    target_sources(frank_platform INTERFACE
-        ${FRANK_SDK_DIR}/platform/clocks.c
-        ${FRANK_SDK_DIR}/platform/flash_config.c
-        ${FRANK_SDK_DIR}/platform/psram.c
-    )
-    target_link_libraries(frank_platform INTERFACE hardware_xip_cache)
-endif()
 target_include_directories(frank_platform INTERFACE
     ${FRANK_SDK_DIR}/platform/include
     ${FRANK_SDK_DIR}/platform
@@ -63,6 +52,7 @@ target_link_libraries(frank_platform INTERFACE
     hardware_flash
     hardware_vreg
     hardware_watchdog
+    ${_platform_libs}
 )
 target_compile_definitions(frank_platform INTERFACE
     FRANK_SDK_VERSION="${FRANK_SDK_VERSION}"
@@ -219,7 +209,7 @@ target_link_libraries(frank_video INTERFACE hardware_dma hardware_irq hardware_p
 #     reads struct layouts from data files (game ports) takes
 #     frank_no_short_enums(<sources>), and never shares an enum-typed struct
 #     member with SDK or driver code: use uint8_t/uint16_t there (frank-castle);
-#   - the image named <prefix>-<name>.uf2 next to the usual outputs.
+#   - the image named <board>_<name>.uf2 next to the usual outputs.
 function(frank_firmware target)
     cmake_parse_arguments(FW "" "NAME" "" ${ARGN})
     if(NOT FW_NAME)
@@ -271,7 +261,8 @@ function(frank_firmware target)
         -Wl,--wrap=__cxa_allocate_exception
         -Wl,--print-memory-usage
     )
-    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${FRANK_BOARD_PREFIX}-${FW_NAME}")
+    string(TOLOWER "${FRANK_BOARD}" _bl)
+    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${_bl}_${FW_NAME}")
     pico_add_extra_outputs(${target})
 endfunction()
 
@@ -492,10 +483,12 @@ elseif(FRANK_BOARD_SD_MODE STREQUAL "spi")
     target_sources(frank_storage INTERFACE ${FRANK_SDK_DIR}/drivers/storage/sd_spi/sdcard.c)
 endif()
 target_link_libraries(frank_storage INTERFACE frank_platform hardware_spi hardware_pio hardware_dma hardware_gpio
-    hardware_flash)
-if(NOT FRANK_BOARD_MCU STREQUAL "rp2040")
-    target_link_libraries(frank_storage INTERFACE hardware_xip_cache)
-endif()
+    hardware_flash ${_xip_cache})
+
+# ---- primary flash storage after the firmware (frank/flash.h, docs/flash.md) ----
+add_library(frank_flash INTERFACE)
+target_sources(frank_flash INTERFACE ${FRANK_SDK_DIR}/platform/flash.c)
+target_link_libraries(frank_flash INTERFACE frank_platform pico_multicore)
 
 # ---- audio: I2S (+ TLV320), PWM or HDMI (frank/audio.h) ----
 add_library(frank_audio INTERFACE)

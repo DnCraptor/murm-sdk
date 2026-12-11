@@ -39,4 +39,4 @@ Generated from [`boards/pcp1.yaml`](../../boards/pcp1.yaml) by `tools/gen_boards
 
 Shared (a build uses one of each group): console.uart vs ps2.kbd; video.hdmi vs video.vga
 
-Sources: pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8); pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28); boards/pcp2.yaml (shared carrier pinout and HDMI lane order)
+Sources: pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8); pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28); boards/pc.yaml (shared carrier pinout and HDMI lane order)

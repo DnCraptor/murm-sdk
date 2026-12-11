@@ -3,7 +3,7 @@
 A firmware picks its board, includes frank-sdk, links the libraries it uses:
 
 ```cmake
-set(FRANK_BOARD M2P2 CACHE STRING "Board")
+set(FRANK_BOARD M2 CACHE STRING "Board")
 include(frank-sdk/cmake/board.cmake)          # before the SDK
 include(frank-sdk/pico_sdk_import.cmake)
 project(myfw C CXX ASM)
@@ -18,7 +18,8 @@ frank_firmware(myfw)                          # the platform, linker script, con
 
 | Library | Header | Notes |
 |---|---|---|
-| `frank_platform` | `frank/platform.h`, `frank/flash.h` | always: clocks, PSRAM, heap, [flash storage](flash.md), the console protocol, reboot, watchdog, safe mode, profiler |
+| `frank_platform` | `frank/platform.h` | always: clocks, PSRAM, heap, the console protocol, reboot, watchdog, safe mode, profiler |
+| `frank_flash` | `frank/flash.h` | [flash storage](flash.md) after the firmware: erase, program, a sector at a time, with core 1 locked out |
 | `frank_video` | `frank/video.h` | 320x240 8-bit rows or a frame buffer, a 256-entry palette; HDMI sound ring |
 | `frank_audio` | `frank/audio.h` | `frank_audio_init(FRANK_AUDIO_AUTO / I2S / PWM / HDMI, rate)`, `frank_audio_write()` |
 | `frank_storage` | `frank/storage.h` | `frank_sd_mount()`, then FatFs (`f_open`...) |
@@ -29,14 +30,14 @@ frank_firmware(myfw)                          # the platform, linker script, con
 
 | Option | Values | Default |
 |---|---|---|
-| `FRANK_BOARD` | M1P1 M2P1 PCP1 Z0P1 (RP2040 platform/hello; PIO-USB pending), M1P2 M2P2 NA NB SL SB FZ FN Z0P2 PCP2 TW AF OL, or GA GB XT (run time) | (required) |
+| `FRANK_BOARD` | M1 M2 NA NB SL SB FZ FN Z0 PC TW AF OL, or GA GB XT (run time); RP2040 bring-up: M1P1 M2P1 PCP1 Z0P1 | (required) |
 | `FRANK_ALLOW_UNSTABLE` | ON: build for a board marked `status: unstable` (TW) | OFF |
 | `FRANK_CONSOLE` | `usb` (CDC on the native port), `uart`, `none` | the board's |
 | `FRANK_RUNTIME_BOARD` | `ON`, `OFF` | `ON` for GA, GB, XT |
-| `FRANK_USB_HOST` | `native`, `pio`, `both` (the native port and PIO-USB, pico-speccy's), `none` | PIO-USB where the board has it and the console is USB; both where the board has both and the console is not USB (Z0P2); the native port with a UART console; else none |
+| `FRANK_USB_HOST` | `native`, `pio`, `both` (the native port and PIO-USB, pico-speccy's), `none` | PIO-USB where the board has it and the console is USB; both where the board has both and the console is not USB (Z0); the native port with a UART console; else none |
 | `frank_linker_script(t LAUNCHER_KB n)` | in CMake, after `frank_firmware` | not a launcher: with it the firmware runs from the top n KB of a 16 MB flash and can write and start UF2 firmware below it (`frank/launch.h`, frank-kickstart's scheme) |
 | `FRANK_USB_MSC` | `ON`, `OFF` | `OFF`: with `ON` (and a USB host) a USB stick on the host port is FatFs volume `1:` (`frank_usb_disk_*`, `frank/storage.h`) |
-| `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (RP2350: 504 MHz only; M2P1: 252 MHz bring-up, [why](gotchas/composite-504-only.md)) | `hdmi` |
+| `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (504 MHz only: [why](gotchas/composite-504-only.md); M2P1: 252 MHz bring-up) | `hdmi` |
 | `FRANK_VGA_BACKEND` | `hstx` (DispHSTX, GPIO12-19), `pio` (any pins) | `hstx` where the ladder is on GPIO12-19, else `pio` |
 | `FRANK_HDMI_BACKEND` | `hstx`, `pio`, `murm` (plain DVI over PIO, murm386's: for older DVI monitors; no HDMI sound, 320x240 only, clk_sys 252, 378 or 504 MHz) | the board's (PIO is the only one off GPIO12-19) |
 | `FRANK_HDMI_DVI` | `ON`, `OFF` | `OFF`: plain DVI from power-on, the HDMI link only while the sound is on HDMI (`frank_audio`); DEL held in the first 6 s after boot forces DVI for that boot (`frank_input_poll`); `ON`: the HDMI back-end (hstx or pio) in plain DVI for good, no HDMI sound: the same lines with no data islands, preambles or guard bands (DnCraptor's murm386 HSTX driver), every mode and clock of the back-end |
@@ -72,7 +73,7 @@ frank_heap_add_psram(n);                                 // malloc grows into it
 
 | Function | What it does |
 |---|---|
-| `frank_firmware(t [NAME n])` | the platform, the console, the linker script, panic captured, `<prefix>-<n>.uf2` |
+| `frank_firmware(t [NAME n])` | the platform, the console, the linker script, panic captured, `<board>_<n>.uf2` |
 | `frank_linker_script(t STACK_KB n)` | the same linker script with an n KB main stack (4..64, default 32): SRAM back for a firmware that measured its stack. After `frank_firmware()` |
 | `frank_console_wrap_getchar(t)` | every `getchar_timeout_us()` returns only the bytes that are not the protocol; `~BOOT~`, `~RST~` and `~C cmd~` are acted on wherever keys are read. For firmware that reads the console as keys instead of calling `frank_console_poll()` |
 | `frank_no_short_enums(t sources...)` | `-fno-short-enums` for those sources (struct layouts read from data files) |

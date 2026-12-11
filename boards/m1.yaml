@@ -1,6 +1,6 @@
 # M1P2: the Murmulator 1.x pinout with a Pico 2 in its socket. HDMI on GPIO6-13
 # is out of HSTX's reach (GPIO12-19): PIO HDMI, with sound or as DVI.
-id: M1P2
+id: M1
 name: Murmulator 1 pinout, Pico 2 (M1P2)
 covers: [Murmulator 1.x, M1P2, FRANK M1]
 mcu: rp2350a            # a Pico 2; an RP2350B module in the socket has its PSRAM on GPIO47

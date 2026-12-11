@@ -25,7 +25,7 @@ jobs:
       matrix:
         # not TW: unstable (boards/tw.yaml), cmake refuses it; its code still
         # compiles in variants, with FRANK_ALLOW_UNSTABLE
-        board: [M1P2, M2P2, NA, NB, SL, SB, FZ, FN, Z0P2, PCP2, AF, OL]
+        board: [M1, M2, NA, NB, SL, SB, FZ, FN, Z0, PC, AF, OL]
         example: [hello, video, diag]
         exclude:
           - {board: SL, example: video}   # the slaves have no HDMI
@@ -64,11 +64,11 @@ jobs:
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite -DFRANK_TEST_COMPOSITE_PAL=ON"}
           - {board: M1P1, example: flash, opts: ""}
-          - {board: M1P2, example: flash, opts: ""}
-          - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
-          - {board: M2P2, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
-          - {board: M2P2, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
-          - {board: M2P2, example: diag, opts: "-DFRANK_CONSOLE=uart"}
+          - {board: M1, example: flash, opts: ""}
+          - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
+          - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
+          - {board: M2, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
+          - {board: M2, example: diag, opts: "-DFRANK_CONSOLE=uart"}
           - {board: NA, example: dual, opts: ""}
           - {board: NB, example: dual, opts: ""}
           - {board: SB, example: dual, opts: ""}

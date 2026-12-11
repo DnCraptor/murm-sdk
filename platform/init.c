@@ -50,12 +50,7 @@ static size_t psram_bytes;
  * (FRANK_RUNTIME_BOOT_GUARD). Its detection reads idle pins and its overclock
  * campaign picks the clock; frank_clocks_apply(), frank_psram_init_cs() and
  * frank_heap_add_psram() are its to call. */
-/* RP2040 boot diagnostics only; normal firmware keeps the early constructor. */
-#if PICO_RP2040 && defined(FRANK_BOOT_DIAG_NO_CTOR)
-static void frank_early_init(void) {
-#else
 static void __attribute__((constructor(101))) frank_early_init(void) {
-#endif
     if (early_done || get_core_num() != 0) return;
     early_done = true;
 #if FRANK_RUNTIME_BOARD
@@ -64,14 +59,8 @@ static void __attribute__((constructor(101))) frank_early_init(void) {
 #endif
     clock_ok = true;
 #else
-#if !PICO_RP2040 || !defined(FRANK_BOOT_DIAG_NO_GUARD)
     frank_boot_guard();
-#endif
-#if PICO_RP2040 && defined(FRANK_BOOT_DIAG_NO_CLOCKS)
-    clock_ok = true;  /* keep the Pico SDK's initial clocks and voltage */
-#else
     clock_ok = frank_clocks_init();
-#endif
 #ifdef FRANK_HAS_PSRAM
     psram_bytes = frank_psram_init();
 #endif
@@ -115,11 +104,7 @@ void frank_init(const char *name, const char *version) {
     }
 #endif
     frank_heap_report();
-#if !PICO_RP2040 || !defined(FRANK_BOOT_DIAG_NO_SAFE_MODE)
     frank_safe_mode_if_hung();
-#endif
     frank_console_builtins();
-#if !PICO_RP2040 || !defined(FRANK_BOOT_DIAG_NO_STALL)
     frank_stall_watch_start();
-#endif
 }

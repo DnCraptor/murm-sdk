@@ -56,6 +56,8 @@ void hdmi_pio_set_audio_source(hdmi_pio_audio_source_t source);
 void hdmi_pio_set_dvi(bool on);
 extern volatile uint32_t psxv_frame_count;
 extern volatile uint32_t psxv_irq_us, psxv_irq_max_us, psxv_resyncs;
+#if PICO_RP2040
 extern volatile uint32_t psxv_fifo_stalls;
+#endif
 
 #endif /* HDMI_PIO_H */
