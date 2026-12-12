@@ -1,0 +1,12 @@
+# frank-sdk PR runner: servers the job containers must not reach (they trust
+# rbx1's address). Installed as /etc/frank-sdk-pr/blocked-hosts.
+rbx1.re-hash.org
+spb1.re-hash.org
+spb2.re-hash.org
+msk1.re-hash.org
+msk2.re-hash.org
+skg1.re-hash.org
+nsk1.re-hash.org
+waw1.re-hash.org
+kalyptra.rh1.tech
+ssh.boat-api.com

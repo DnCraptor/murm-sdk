@@ -1,0 +1,15 @@
+[Unit]
+Description=frank-sdk PR runner slot %i (a throwaway container per job)
+After=frank-sdk-pr-firewall.service docker.service network-online.target
+Requires=frank-sdk-pr-firewall.service docker.service
+Wants=network-online.target
+
+[Service]
+# root: the slot checks the firewall (iptables) and starts containers; the
+# job itself runs in the container as an unprivileged user without capabilities
+ExecStart=/usr/local/sbin/frank-sdk-pr-slot %i
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

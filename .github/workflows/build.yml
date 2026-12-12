@@ -1,12 +1,21 @@
 # frank-sdk CI: generated board files current, MCP tests, every example on every board.
 #
-# The firmware and desktop builds run on rbx1 (runners rbx1-frank-sdk-1/2, labels
-# frank-sdk + rp2350, user frank-ci without sudo), which keeps the Pico SDK 2.2.0 and a
-# built picotool in /opt/frank-ci (PICO_SDK_PATH, picotool_DIR in the runners' .env).
-# A self-hosted runner must never run code from a fork: those jobs run for pushes to
-# this repository and for pull requests from its own branches only.
+# The firmware and desktop builds run on rbx1, which keeps the Pico SDK 2.2.0 and a
+# built picotool (PICO_SDK_PATH, picotool_DIR):
+#   - pushes to main (merged code): the trusted runners rbx1-frank-sdk-1..3 (label
+#     frank-sdk, user frank-ci without sudo), which refuse any other job
+#     (ci/pr-runner/trusted-job-started.sh);
+#   - pull requests, forks included: label frank-sdk-pr, a throwaway container per job
+#     with HTTPS out only (ci/pr-runner).
+# main merges only with `gate` green (branch protection).
 name: build
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -18,8 +27,7 @@ jobs:
       - run: python tools/gen_boards.py --check
       - run: pytest -q mcp/tests/test_frank.py
   examples:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, frank-sdk]
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted", "frank-sdk"]') || fromJSON('["self-hosted", "frank-sdk-pr"]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -39,8 +47,7 @@ jobs:
       - shell: bash
         run: set -o pipefail; cmake --build b 2>&1 | tee build.log; ! grep "warning:" build.log | grep "$PWD/" | grep -v "$PWD/b/"
   variants:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, frank-sdk]
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted", "frank-sdk"]') || fromJSON('["self-hosted", "frank-sdk-pr"]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -118,8 +125,15 @@ jobs:
       - shell: bash
         run: set -o pipefail; cmake --build b 2>&1 | tee build.log; ! grep "warning:" build.log | grep "$PWD/" | grep -v "$PWD/b/"
   host:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, frank-sdk]
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted", "frank-sdk"]') || fromJSON('["self-hosted", "frank-sdk-pr"]') }}
     steps:
       - uses: actions/checkout@v4
       - run: for ex in hello video diag; do rm -rf b-$ex && cmake -S host -B b-$ex -DAPP_DIR=$PWD/examples/$ex && cmake --build b-$ex || exit 1; done
+  # the one required check on main: every job above passed
+  gate:
+    if: always()
+    needs: [checks, examples, variants, host]
+    runs-on: ubuntu-latest
+    steps:
+      - env: {NEEDS: "${{ toJSON(needs) }}"}
+        run: echo "$NEEDS" | jq -e 'all(.[]; .result == "success")'
