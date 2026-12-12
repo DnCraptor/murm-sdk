@@ -56,8 +56,10 @@ static void core1_main(void) {
     while (1) __wfi();
 }
 
-/* RP2040: the HDMI test tone only where the back-end carries HDMI sound */
-#if !PICO_RP2040 || (!FRANK_VIDEO_HDMI_MURM && !FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_DVI)
+/* the HDMI test tone only where the back-end carries HDMI sound: never murm
+ * (DVI only, no frank_hdmi_audio_*), and on RP2040 HDMI with data islands only */
+#if !FRANK_VIDEO_HDMI_MURM && \
+    (!PICO_RP2040 || (!FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_DVI))
 #define VIDEO_TEST_AUDIO 1
 /* ---- the tone: a triangle wave, written ahead into the HDMI audio ring ---- */
 static volatile unsigned tone_hz = 1000;
