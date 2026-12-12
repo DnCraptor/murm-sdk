@@ -113,7 +113,9 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=ROOT / "uat-rp2040")
     parser.add_argument("--cmake-arg", action="append", default=[],
                         help="extra configure argument, e.g. --cmake-arg=-DPICO_SDK_PATH=...")
-    parser.add_argument("--audio", action="store_true", help="build only the analog audio tests")
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument("--audio", action="store_true", help="build only the analog audio tests")
+    stage.add_argument("--sd", action="store_true", help="build only the SPI microSD tests")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     build_root = args.build_dir.resolve()
@@ -121,7 +123,12 @@ def main():
     count = 0
     for board in dict.fromkeys(args.board or BOARDS):
         prefix = board.lower()
-        matrix = audio_variants(board) if args.audio else variants(board)
+        if args.sd:
+            matrix = [("sd", "sd", [])]
+        elif args.audio:
+            matrix = audio_variants(board)
+        else:
+            matrix = variants(board)
         for name, example, options in matrix:
             build = build_root / f"{prefix}-{name}"
             target = output / f"{PREFIX[board]}-{name}.uf2"

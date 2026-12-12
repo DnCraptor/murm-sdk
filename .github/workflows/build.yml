@@ -76,6 +76,10 @@ jobs:
           - {board: PCP1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=pwm"}
           - {board: Z0P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=pwm"}
           - {board: Z0P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=i2s"}
+          - {board: M1P1, example: sd, opts: ""}
+          - {board: M2P1, example: sd, opts: ""}
+          - {board: PCP1, example: sd, opts: ""}
+          - {board: Z0P1, example: sd, opts: ""}
           - {board: M1, example: flash, opts: ""}
           - {board: M1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
