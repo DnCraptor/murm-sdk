@@ -93,9 +93,10 @@ uint32_t frank_input_pad_nes(int n);
 void frank_input_report(void);
 
 /* Around the firmware's own flash erase/program, in place of
- * save_and_disable_interrupts()/restore_interrupts(): with PIO-USB the USB
- * SOFs go on meanwhile (from SRAM) and the devices stay connected. Both
- * calls and the code between them in SRAM. */
+ * save_and_disable_interrupts()/restore_interrupts(): with RP2350 PIO-USB
+ * the USB SOFs go on meanwhile (from SRAM). RP2040 uses plain interrupt
+ * masking, so SOFs pause during flash operations. Both calls and the code
+ * between them in SRAM. */
 uint32_t frank_input_flash_begin(void);
 void frank_input_flash_end(uint32_t state);
 

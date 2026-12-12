@@ -118,14 +118,21 @@ def main():
     stage.add_argument("--sd", action="store_true", help="build only the SPI microSD tests")
     stage.add_argument("--input", action="store_true", help="build PS/2 and NES tests (USB CDC console)")
     stage.add_argument("--input-usb", action="store_true", help="build native USB HID tests (UART console)")
+    stage.add_argument("--input-pio-usb", action="store_true",
+                       help="experimental Z0P1 PIO-USB host test (USB CDC console)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     build_root = args.build_dir.resolve()
     output = args.output_dir.resolve()
     count = 0
-    for board in dict.fromkeys(args.board or BOARDS):
+    boards = args.board or (("Z0P1",) if args.input_pio_usb else BOARDS)
+    if args.input_pio_usb and any(board != "Z0P1" for board in boards):
+        parser.error("--input-pio-usb is supported only on Z0P1")
+    for board in dict.fromkeys(boards):
         prefix = board.lower()
-        if args.input:
+        if args.input_pio_usb:
+            matrix = [("input-pio-usb", "input", ["-DFRANK_USB_HOST=pio", "-DFRANK_TEST_USB_ONLY=OFF"])]
+        elif args.input:
             matrix = [("input", "input", ["-DFRANK_USB_HOST=none"])]
         elif args.input_usb:
             matrix = [("input-usb", "input", ["-DFRANK_USB_HOST=native", "-DFRANK_TEST_USB_ONLY=ON"])]

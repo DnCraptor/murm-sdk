@@ -1,7 +1,7 @@
 # RP2040 UAT: PS/2, NES and native USB HID
 
 Standalone test, no video, storage or audio. The existing input API and
-board pin definitions are used. PIO-USB remains disabled on RP2040.
+board pin definitions are used. PIO-USB is disabled by default on RP2040.
 
 ```powershell
 python tools/build_rp2040_uat.py --input
@@ -41,5 +41,32 @@ and pad event counts, totals, buttons and separate NES1/NES2/USB states.
   `stat` shows analog pad axes and buttons. Do not expect CDC in this image.
 
 Record exact UF2 name and boot log, event samples, PASS/FAIL per device;
-absent hardware is NOT TESTED. PIO-USB, concurrent video/I2S/input, Wii,
-and launcher are separate checkpoints.
+absent hardware is NOT TESTED. Concurrent video/I2S/input, Wii and launcher
+are separate checkpoints.
+
+## Experimental PIO-USB (Z0P1 only)
+
+```powershell
+python tools/build_rp2040_uat.py --input-pio-usb
+```
+
+This builds only `z0p1-input-pio-usb.uf2`, with `FRANK_USB_HOST=pio` and
+`FRANK_CONSOLE=usb`. The native USB port is CDC; the separate PIO-USB host
+uses GPIO6/7 (D+/D-). The usual `keys`, `stat`, and event logging commands
+are available. Connect the keyboard/mouse/pad to the PIO host, not the CDC
+port. Test direct connections first, then a hub and disconnect/reconnect.
+
+The regular RP2040 configurations and the RP2350 defaults are unchanged.
+PIO-USB is an explicit opt-in; `both` is still unsupported on RP2040. On
+Z0P1, the USB programs use PIO0 SM0/1/2 and all 32 instruction words; PS/2
+and NES are disabled. When linking `frank_input` in this configuration,
+`frank_audio` also disables I2S (AUTO selects PWM); PWM and HDMI remain
+available according to the normal audio API. Do not use raw I2S or another
+PIO0 driver here. PIO1 stays available for video. Video plus USB has not yet
+been validated on RP2040.
+
+Use the final clock setting before USB initialization (252 MHz for this
+UAT, a multiple of 12 MHz). Unlike RP2350, RP2040 cannot keep SOFs running
+with BASEPRI/TIMER1 during a flash operation: the standard interrupt mask
+is used instead. Device suspend/reconnection across flash erases remains
+untested.

@@ -72,12 +72,13 @@ static uint8_t mod_bit(uint8_t hid) {
 /* ---- flash writes beside PIO-USB ----
  * The firmware's own flash erases and programs (an asset cache, saves) wrap
  * their flash call in these instead of save_and_disable_interrupts(). With
- * PIO-USB, interrupts below priority 0x20 stay off as before (BASEPRI), and
+ * RP2350 PIO-USB, interrupts below priority 0x20 stay off as before (BASEPRI), and
  * TIMER1 alarm 3, at priority 0, sends the USB SOFs every millisecond from
  * SRAM (pio_usb_host_keepalive_frame): the keyboard and mouse stay awake
  * through an erase. Everything on that path runs from SRAM and leaves the
- * XIP and the PSRAM alone. Without PIO-USB, plain interrupts off. */
-#if FRANK_USB_HOST == 2 || FRANK_USB_HOST == 3   /* PIO-USB, alone or beside the native host */
+ * XIP and the PSRAM alone. RP2040 has no BASEPRI or TIMER1: use the normal
+ * interrupt mask there, even with PIO-USB (USB can pause through flash writes). */
+#if !PICO_RP2040 && (FRANK_USB_HOST == 2 || FRANK_USB_HOST == 3)
 #include "hardware/irq.h"
 #include "hardware/structs/timer.h"
 #include "pio_usb.h"
