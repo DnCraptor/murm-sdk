@@ -28,8 +28,10 @@
 #endif
 #include "hardware/sync.h"
 #include "hardware/watchdog.h"
+#ifndef FRANK_HOST
 #include "hardware/dma.h"
 #include "hardware/pio.h"
+#endif
 #include "pico/stdlib.h"
 #if __has_include("frank/video.h") && defined(FRANK_HAS_VIDEO)
 #include "frank/video.h"
@@ -312,6 +314,9 @@ static void service(void) {
 
 static void cmd_diagstat(const char *a) {
     (void)a;
+#ifdef FRANK_HOST
+    printf("diagstat: DMA/PIO resource masks unavailable on HOST\n");
+#else
     uint32_t dma = 0, sms[NUM_PIOS] = {0};
     for (unsigned i = 0; i < NUM_DMA_CHANNELS; ++i)
         if (dma_channel_is_claimed(i)) dma |= 1u << i;
@@ -322,6 +327,7 @@ static void cmd_diagstat(const char *a) {
     for (unsigned i = 0; i < NUM_PIOS; ++i)
         printf(", PIO%u SM mask %lx", i, (unsigned long)sms[i]);
     printf("\n");
+#endif
     printf("diagstat: SRAM free %lu bytes, audio %s, frames taken %lu, ring free %u\n",
            (unsigned long)frank_sram_free(), frank_audio_name(),
            (unsigned long)frank_audio_consumed(), frank_audio_free());
