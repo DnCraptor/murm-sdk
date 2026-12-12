@@ -116,6 +116,8 @@ def main():
     stage = parser.add_mutually_exclusive_group()
     stage.add_argument("--audio", action="store_true", help="build only the analog audio tests")
     stage.add_argument("--sd", action="store_true", help="build only the SPI microSD tests")
+    stage.add_argument("--input", action="store_true", help="build PS/2 and NES tests (USB CDC console)")
+    stage.add_argument("--input-usb", action="store_true", help="build native USB HID tests (UART console)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     build_root = args.build_dir.resolve()
@@ -123,7 +125,11 @@ def main():
     count = 0
     for board in dict.fromkeys(args.board or BOARDS):
         prefix = board.lower()
-        if args.sd:
+        if args.input:
+            matrix = [("input", "input", ["-DFRANK_USB_HOST=none"])]
+        elif args.input_usb:
+            matrix = [("input-usb", "input", ["-DFRANK_USB_HOST=native", "-DFRANK_TEST_USB_ONLY=ON"])]
+        elif args.sd:
             matrix = [("sd", "sd", [])]
         elif args.audio:
             matrix = audio_variants(board)
@@ -135,7 +141,7 @@ def main():
             configure = ["cmake", "-S", str(ROOT / "examples" / example), "-B", str(build),
                          "-G", "Ninja", *host_tool_args(args.cmake_arg, build, build_root),
                          *args.cmake_arg, f"-DFRANK_BOARD={board}",
-                         "-DFRANK_CONSOLE=usb", *options]
+                         f"-DFRANK_CONSOLE={'uart' if args.input_usb else 'usb'}", *options]
             compile_cmd = ["cmake", "--build", str(build)]
             print(f"\n--- {target.name} ---", flush=True)
             for cmd in (configure, compile_cmd):

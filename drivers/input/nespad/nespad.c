@@ -21,8 +21,8 @@
  * This avoids continuous PIO traffic that can disrupt HSTX HDMI output.
  */
 
-/* PIO program: M1/M2 variant (shared latch+clock, single data pin per SM)
- * Reads 8 bits (NES) with right-shift autopush.
+/* PIO program: shared latch+clock, one or two adjacent data pins per SM.
+ * Reads eight serial bits per controller with right-shift autopush.
  * Sideset = CLK pin (1 bit). Set = LATCH pin. In = DATA pin.
  *
  * .wrap_target
@@ -35,12 +35,21 @@
  *   jmp    x--, 3      side 1      ; loop (jumps to "set pins,0 side 0")
  * .wrap
  */
+#ifdef FRANK_NESPAD_DATA2
+#if FRANK_NESPAD_DATA2 != FRANK_NESPAD_DATA + 1
+#error "NES: DATA2 must be DATA + 1"
+#endif
+#define NESPAD_INPUTS 2
+#else
+#define NESPAD_INPUTS 1
+#endif
+
 static const uint16_t nespad_program_instructions[] = {
     0xD020, /*  0: irq    wait 0          side 1       */
     0xFA01, /*  1: set    pins, 1         side 1 [10]  */
     0xF027, /*  2: set    x, 7            side 1       */
     0xE000, /*  3: set    pins, 0         side 0       */
-    0x4401, /*  4: in     pins, 1         side 0 [4]   */
+    0x4400 | NESPAD_INPUTS, /* 4: in pins, NESPAD_INPUTS side 0 [4] */
     0xF400, /*  5: set    pins, 0         side 1 [4]   */
     0x1043, /*  6: jmp    x--, 3          side 1       */
 };
@@ -57,6 +66,7 @@ static const struct pio_program nespad_program = {
 static PIO pio = PIO_INSTANCE(FRANK_PIO_NESPAD);   /* frank-sdk: the board's pio.nespad */
 static int8_t sm = -1;
 static bool pad_initialized = false;
+static uint32_t decode_buttons(uint8_t buttons);
 
 uint32_t nespad_state = 0;
 uint32_t nespad_state2 = 0;
@@ -64,6 +74,9 @@ uint32_t nespad_state2 = 0;
 bool nespad_begin(uint32_t cpu_khz, uint8_t clkPin, uint8_t dataPin,
                   uint8_t latPin)
 {
+#if NESPAD_INPUTS == 2
+    if (dataPin + 1 != FRANK_NESPAD_DATA2) return false;
+#endif
     sm = pio_claim_unused_sm(pio, false);
     if (sm < 0)
         return false;
@@ -87,14 +100,16 @@ bool nespad_begin(uint32_t cpu_khz, uint8_t clkPin, uint8_t dataPin,
     pio_gpio_init(pio, latPin);
 
     gpio_set_pulls(dataPin, true, false);
+#if NESPAD_INPUTS == 2
+    pio_gpio_init(pio, dataPin + 1);
+    gpio_set_pulls(dataPin + 1, true, false);
+#endif
+    pio_sm_set_consecutive_pindirs(pio, sm, dataPin, NESPAD_INPUTS, false);
+    pio_sm_set_consecutive_pindirs(pio, sm, clkPin, 1, true);
+    pio_sm_set_consecutive_pindirs(pio, sm, latPin, 1, true);
 
-    pio_sm_set_pindirs_with_mask(pio, sm,
-                                  (1u << clkPin) | (1u << latPin),
-                                  (1u << clkPin) | (1u << dataPin) |
-                                      (1u << latPin));
-
-    /* Right-shift, autopush at 8 bits */
-    sm_config_set_in_shift(&c, true, true, 8);
+    /* Eight clocks; each IN samples both ports on two-controller boards. */
+    sm_config_set_in_shift(&c, true, true, 8 * NESPAD_INPUTS);
     sm_config_set_clkdiv_int_frac(&c, cpu_khz / 1000, 0); /* 1 MHz */
 
     pio_set_irq0_source_enabled(pio, (enum pio_interrupt_source)(pis_interrupt0 + sm), false);
@@ -134,7 +149,24 @@ void nespad_read_finish(void)
      * Bit order: 0x01=A, 0x02=B, 0x04=Sel, 0x08=Start,
      * 0x10=Up, 0x20=Down, 0x40=Left, 0x80=Right. */
     uint8_t buttons = (raw >> 24) ^ 0xFF;
+#if NESPAD_INPUTS == 2
+    uint16_t pairs = (uint16_t)(raw >> 16) ^ 0xFFFFu;
+    buttons = 0;
+    uint8_t buttons2 = 0;
+    for (unsigned i = 0; i < 8; ++i) {
+        buttons |= ((pairs >> (2 * i)) & 1u) << i;
+        buttons2 |= ((pairs >> (2 * i + 1)) & 1u) << i;
+    }
+#endif
+    nespad_state = decode_buttons(buttons);
+#if NESPAD_INPUTS == 2
+    nespad_state2 = decode_buttons(buttons2);
+#else
+    nespad_state2 = 0;
+#endif
+}
 
+static uint32_t decode_buttons(uint8_t buttons) {
     uint32_t state = 0;
     if (buttons & 0x01) state |= DPAD_A;
     if (buttons & 0x02) state |= DPAD_B;
@@ -145,8 +177,7 @@ void nespad_read_finish(void)
     if (buttons & 0x40) state |= DPAD_LEFT;
     if (buttons & 0x80) state |= DPAD_RIGHT;
 
-    nespad_state = state;
-    nespad_state2 = 0;
+    return state;
 }
 
 /* Convenience: trigger + block. Use start/finish for overlapped reads. */

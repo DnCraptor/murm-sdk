@@ -56,11 +56,11 @@ static inline void ps2_rx_program_init(PIO pio, uint sm, uint offset, uint clk_p
     //   'in pins, 2' reads CLK (bit 0) and DATA (bit 1)
     sm_config_set_in_pins(&c, clk_pin);
 
-    // Shift LEFT, autopush after 22 bits (11 samples * 2 bits)
-    // Left shift puts first sample in LSB, which makes decoding easier
-    sm_config_set_in_shift(&c, false, true, 22);
+    // Shift LEFT, 22 bits per frame. The PIO program explicitly pushes
+    // after the stop bit, so autopush would add a second (empty) FIFO word.
+    sm_config_set_in_shift(&c, false, false, 22);
 
-    // Join FIFOs for deeper RX buffer (32 entries)
+    // Join FIFOs for an eight-word RX buffer
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
 
     // Clock divider: PS/2 runs at 10-16.7 kHz

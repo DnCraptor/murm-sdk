@@ -550,7 +550,8 @@ bool ps2_init(PIO pio, uint kbd_clk, uint mouse_clk) {
 
     printf("PS/2: Initializing on PIO%d\n", pio == pio0 ? 0 : 1);
     printf("PS/2: Keyboard CLK=%d DATA=%d\n", kbd_clk, kbd_clk + 1);
-    printf("PS/2: Mouse CLK=%d DATA=%d\n", mouse_clk, mouse_clk + 1);
+    if (mouse_clk != kbd_clk)
+        printf("PS/2: Mouse CLK=%d DATA=%d\n", mouse_clk, mouse_clk + 1);
 
     // Add PIO program (only once)
     if (!pio_can_add_program(pio, &ps2_rx_program)) {
@@ -563,14 +564,23 @@ bool ps2_init(PIO pio, uint kbd_clk, uint mouse_clk) {
     int sm = pio_claim_unused_sm(pio, false);
     if (sm < 0) {
         printf("PS/2: No free SM for keyboard\n");
+        pio_remove_program(pio, &ps2_rx_program, ps2_program_offset);
         return false;
     }
     kbd_sm = (uint)sm;
+
+    /* frank_input passes the keyboard's clock for a keyboard-only board. */
+    if (mouse_clk == kbd_clk) {
+        ps2_rx_program_init(pio, kbd_sm, ps2_program_offset, kbd_clk);
+        kbd_initialized = true;
+        return true;
+    }
 
     sm = pio_claim_unused_sm(pio, false);
     if (sm < 0) {
         printf("PS/2: No free SM for mouse\n");
         pio_sm_unclaim(pio, kbd_sm);
+        pio_remove_program(pio, &ps2_rx_program, ps2_program_offset);
         return false;
     }
     mouse_sm = (uint)sm;
@@ -700,7 +710,7 @@ void ps2_mouse_poll(void) {
 
 bool ps2_mouse_get_state(int16_t *dx, int16_t *dy, int8_t *wheel, uint8_t *buttons) {
     // PS/2 may be skipped at boot (Olimex RP2350pc has no port)
-    if (!mouse_pio_initialized) return false;
+    if (!mouse_state.initialized) return false;
 
     // Process any pending data from the ring buffer
     ps2_mouse_poll();
@@ -762,18 +772,18 @@ void ps2_mouse_get_errors(uint32_t *frame_err, uint32_t *parity_err, uint32_t *s
 //=============================================================================
 
 bool ps2_kbd_has_data(void) {
-    return !pio_sm_is_rx_fifo_empty(ps2_pio, kbd_sm);
+    return kbd_initialized && !pio_sm_is_rx_fifo_empty(ps2_pio, kbd_sm);
 }
 
 uint32_t ps2_kbd_get_raw(void) {
-    if (pio_sm_is_rx_fifo_empty(ps2_pio, kbd_sm)) {
+    if (!ps2_kbd_has_data()) {
         return 0;
     }
     return pio_sm_get(ps2_pio, kbd_sm);
 }
 
 int ps2_kbd_get_byte(void) {
-    if (pio_sm_is_rx_fifo_empty(ps2_pio, kbd_sm)) {
+    if (!ps2_kbd_has_data()) {
         return -1;
     }
     uint32_t raw = pio_sm_get(ps2_pio, kbd_sm);

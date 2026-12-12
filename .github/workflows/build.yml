@@ -80,6 +80,14 @@ jobs:
           - {board: M2P1, example: sd, opts: ""}
           - {board: PCP1, example: sd, opts: ""}
           - {board: Z0P1, example: sd, opts: ""}
+          - {board: M1P1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: M2P1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: PCP1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: Z0P1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: M1P1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
+          - {board: M2P1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
+          - {board: PCP1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
+          - {board: Z0P1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
           - {board: M1, example: flash, opts: ""}
           - {board: M1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}

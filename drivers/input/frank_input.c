@@ -38,6 +38,9 @@ extern bool ps2_set2_decode(uint8_t b, uint8_t *hid, bool *down);
 #error "frank-sdk PS/2: data must be clock + 1 (the PIO program's layout)"
 #endif
 #endif
+#if FRANK_NO_NESPAD
+#undef FRANK_HAS_NESPAD
+#endif
 #ifdef FRANK_HAS_NESPAD
 #include "nespad.h"
 #endif
@@ -46,18 +49,25 @@ extern bool ps2_set2_decode(uint8_t b, uint8_t *hid, bool *down);
 #define KQ 32
 static frank_key_t kq[KQ];
 static unsigned kq_head, kq_tail;
+#ifdef FRANK_HAS_PS2
 static uint8_t ps2_mods;
+#endif
 static frank_key_t last_key;
 static uint32_t key_count;
 
+#ifdef FRANK_HAS_PS2
 static void kq_put(uint8_t key, bool down, uint8_t mods) {
     if (kq_head - kq_tail >= KQ) return;
     kq[kq_head++ % KQ] = (frank_key_t){key, down, mods};
 }
 
+#endif
+#if FRANK_USB_HOST || defined(FRANK_HAS_PS2)
 static uint8_t mod_bit(uint8_t hid) {
     return hid >= 0xE0 && hid <= 0xE7 ? (uint8_t)(1u << (hid - 0xE0)) : 0;
 }
+
+#endif
 
 /* ---- flash writes beside PIO-USB ----
  * The firmware's own flash erases and programs (an asset cache, saves) wrap
@@ -120,13 +130,17 @@ void frank_input_init(void) {
     usbhid_init();
 #endif
 #ifdef FRANK_HAS_PS2
-    ps2_init(PIO_INSTANCE(FRANK_PIO_PS2), FRANK_PS2_KBD_CLK, FRANK_PS2_MOUSE_CLK);
+    if (ps2_init(PIO_INSTANCE(FRANK_PIO_PS2), FRANK_PS2_KBD_CLK, FRANK_PS2_MOUSE_CLK)) {
 #if !FRANK_PS2_NO_MOUSE
-    ps2_mouse_init_device();
+        ps2_mouse_init_device();
 #endif
+    } else {
+        printf("input: PS/2 init failed\n");
+    }
 #endif
 #ifdef FRANK_HAS_NESPAD
-    nespad_begin(clock_get_hz(clk_sys) / 1000, FRANK_NESPAD_CLK, FRANK_NESPAD_DATA, FRANK_NESPAD_LATCH);
+    if (!nespad_begin(clock_get_hz(clk_sys) / 1000, FRANK_NESPAD_CLK, FRANK_NESPAD_DATA, FRANK_NESPAD_LATCH))
+        printf("input: NES init failed\n");
 #endif
     printf("input:%s%s%s\n",
 #if FRANK_USB_HOST
