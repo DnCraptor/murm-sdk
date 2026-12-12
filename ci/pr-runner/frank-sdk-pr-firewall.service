@@ -1,0 +1,13 @@
+[Unit]
+Description=frank-sdk PR runner firewall (job containers: HTTPS out only)
+After=docker.service ufw.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/frank-sdk-pr-firewall --apply
+
+[Install]
+WantedBy=multi-user.target docker.service

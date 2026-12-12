@@ -1,0 +1,46 @@
+#!/bin/bash
+# frank-sdk PR runner firewall: the job containers (bridge br-frank-sdk-pr)
+# reach HTTPS on the internet and nothing else. Not this host (its localhost
+# services, its public IP), not private or link-local ranges, not the fleet's
+# servers (they trust rbx1's address, and container traffic leaves with it).
+#   frank-sdk-pr-firewall --apply   (frank-sdk-pr-firewall.service, at boot)
+#   frank-sdk-pr-firewall --check   (each slot, before each container)
+set -euo pipefail
+
+BRIDGE=br-frank-sdk-pr
+CHAIN=FRANK-SDK-PR
+HOSTS=/etc/frank-sdk-pr/blocked-hosts   # one name or address a line
+
+check() {
+    iptables -C INPUT -i $BRIDGE -j DROP 2>/dev/null &&
+    iptables -C DOCKER-USER -i $BRIDGE -j $CHAIN 2>/dev/null &&
+    iptables -S $CHAIN 2>/dev/null | grep -q -- "-j DROP$" ||
+    { echo "frank-sdk-pr-firewall: rules missing" >&2; exit 1; }
+}
+
+apply() {
+    iptables -N $CHAIN 2>/dev/null || iptables -F $CHAIN
+    iptables -A $CHAIN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+    for net in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 \
+               172.16.0.0/12 192.168.0.0/16 224.0.0.0/3; do
+        iptables -A $CHAIN -d $net -j DROP
+    done
+    # the fleet, resolved now (addresses change: msk1 did)
+    grep -v '^\s*#' "$HOSTS" | while read -r h; do
+        [ -n "$h" ] || continue
+        for ip in $(getent ahostsv4 "$h" | awk '{print $1}' | sort -u); do
+            iptables -A $CHAIN -d "$ip" -j DROP
+        done
+    done
+    iptables -A $CHAIN -p tcp --dport 443 -j RETURN
+    iptables -A $CHAIN -j DROP
+    iptables -C DOCKER-USER -i $BRIDGE -j $CHAIN 2>/dev/null || iptables -I DOCKER-USER 1 -i $BRIDGE -j $CHAIN
+    # this host's own addresses come in through INPUT, not FORWARD
+    iptables -C INPUT -i $BRIDGE -j DROP 2>/dev/null || iptables -I INPUT 1 -i $BRIDGE -j DROP
+}
+
+case "${1:-}" in
+    --apply) apply; check ;;
+    --check) check ;;
+    *) echo "usage: $0 --apply|--check" >&2; exit 2 ;;
+esac
