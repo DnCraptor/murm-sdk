@@ -23,6 +23,12 @@ def variants(board):
         yield "video-pal", "video", ["-DFRANK_VIDEO_OUT=composite", "-DFRANK_TEST_COMPOSITE_PAL=ON"]
 
 
+def audio_variants(board):
+    yield "audio-pwm", "audio", ["-DFRANK_TEST_AUDIO_OUT=pwm"]
+    if board != "PCP1":
+        yield "audio-i2s", "audio", ["-DFRANK_TEST_AUDIO_OUT=i2s"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--board", action="append", type=str.upper, choices=BOARDS,
@@ -31,6 +37,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=ROOT / "uat-rp2040")
     parser.add_argument("--cmake-arg", action="append", default=[],
                         help="extra configure argument, e.g. --cmake-arg=-DPICO_SDK_PATH=...")
+    parser.add_argument("--audio", action="store_true", help="build only the analog audio tests")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     build_root = args.build_dir.resolve()
@@ -38,7 +45,8 @@ def main():
     count = 0
     for board in dict.fromkeys(args.board or BOARDS):
         prefix = board.lower()
-        for name, example, options in variants(board):
+        matrix = audio_variants(board) if args.audio else variants(board)
+        for name, example, options in matrix:
             build = build_root / f"{prefix}-{name}"
             target = output / f"{prefix}-{name}.uf2"
             configure = ["cmake", "-S", str(ROOT / "examples" / example), "-B", str(build),

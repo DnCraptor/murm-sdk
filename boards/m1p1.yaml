@@ -8,6 +8,7 @@ role: single
 sources:
   - pico-nes boards/murmulator.h, CMakeLists.txt
   - pico-gameboy boards/murmulator.h, src/clocks.c
+  - pico-bk CMakeLists.txt (PWM GP26/27, beeper GP28)
   - boards/m1.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)
   - pico-nes and pico-gameboy drivers/tv/tv.h and drivers/tv-software/tv-software.h (TV_BASE_PIN 6)
 flash: {bytes: 2M}
@@ -26,7 +27,7 @@ video:
 sd: {mode: spi, spi: 0, clk: 2, cmd: 3, dat0: 4, dat3: 5}
 audio:
   i2s: {data: 26, bclk: 27, lrck: 28, dac: TDA1387}
-  pwm: {right: 26}
+  pwm: {right: 26, left: 27, beeper: 28}
 ps2: {kbd_clk: 0, kbd_dat: 1}
 nespad: {clk: 14, latch: 15, data: 16}
 led: {plain: 25}

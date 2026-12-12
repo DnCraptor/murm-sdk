@@ -831,6 +831,8 @@
     "lrck": 28
    },
    "pwm": {
+    "beeper": 28,
+    "left": 27,
     "right": 26
    }
   },
@@ -903,10 +905,12 @@
     "audio.pwm"
    ],
    "27": [
-    "audio.i2s"
+    "audio.i2s",
+    "audio.pwm"
    ],
    "28": [
-    "audio.i2s"
+    "audio.i2s",
+    "audio.pwm"
    ],
    "3": [
     "sd"
@@ -990,6 +994,7 @@
   "sources": [
    "pico-nes boards/murmulator.h, CMakeLists.txt",
    "pico-gameboy boards/murmulator.h, src/clocks.c",
+   "pico-bk CMakeLists.txt (PWM GP26/27, beeper GP28)",
    "boards/m1.yaml (shared carrier pinout, HDMI lane order and I2S LRCK)",
    "pico-nes and pico-gameboy drivers/tv/tv.h and drivers/tv-software/tv-software.h (TV_BASE_PIN 6)"
   ],
@@ -3239,13 +3244,15 @@
  "Z0P1": {
   "audio": {
    "i2s": {
-    "bclk": 12,
+    "bclk": 11,
     "dac": "external module",
-    "data": 11,
-    "lrck": 13
+    "data": 10,
+    "lrck": 12
    },
    "pwm": {
-    "right": 11
+    "beeper": 3,
+    "left": 11,
+    "right": 10
    }
   },
   "clocks": {
@@ -3277,7 +3284,8 @@
     "ps2"
    ],
    "10": [
-    "nespad"
+    "audio.i2s",
+    "audio.pwm"
    ],
    "11": [
     "audio.i2s",
@@ -3286,14 +3294,17 @@
    "12": [
     "audio.i2s"
    ],
-   "13": [
-    "audio.i2s"
+   "17": [
+    "tape_in"
    ],
    "18": [
     "sd"
    ],
    "19": [
     "sd"
+   ],
+   "2": [
+    "led"
    ],
    "20": [
     "sd"
@@ -3325,34 +3336,44 @@
    "29": [
     "video.hdmi"
    ],
+   "3": [
+    "audio.pwm"
+   ],
    "4": [
-    "console.uart"
+    "console.uart",
+    "nespad"
    ],
    "5": [
-    "console.uart"
+    "console.uart",
+    "nespad"
    ],
    "6": [
+    "nespad",
+    "i2c",
     "usb.pio_usb"
    ],
    "7": [
     "nespad",
+    "i2c",
     "usb.pio_usb"
-   ],
-   "8": [
-    "nespad"
-   ],
-   "9": [
-    "nespad"
    ]
   },
+  "i2c": {
+   "inst": 1,
+   "scl": 7,
+   "sda": 6
+  },
   "id": "Z0P1",
+  "led": {
+   "plain": 2
+  },
   "mcu": "rp2040",
   "name": "Waveshare RP2040-PiZero",
   "nespad": {
-   "clk": 7,
-   "data": 9,
-   "data2": 10,
-   "latch": 8
+   "clk": 4,
+   "data": 6,
+   "data2": 7,
+   "latch": 5
   },
   "pio": {
    "i2s": 0,
@@ -3384,14 +3405,20 @@
     "audio.pwm"
    ],
    [
+    "console.uart",
+    "nespad"
+   ],
+   [
     "nespad",
-    "usb.pio_usb"
+    "usb.pio_usb",
+    "i2c"
    ]
   ],
   "sources": [
-   "pico-nes boards/rp2040pizero.h",
+   "pico-bk CMakeLists.txt ZERO, src/main.cpp (PWM right/left), src/util_Wii_Joy.h (I2C1)",
    "https://files.waveshare.com/wiki/RP2040-PiZero/RP2040-PiZero.pdf"
   ],
+  "tape_in": 17,
   "usb": {
    "native": "host",
    "pio_usb_dp": 6

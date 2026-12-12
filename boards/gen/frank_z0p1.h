@@ -50,6 +50,18 @@ pico_board_cmake_set_default(PICO_FLASH_SIZE_BYTES, (16 * 1024 * 1024))
 #ifndef PICO_DEFAULT_SPI_CSN_PIN
 #define PICO_DEFAULT_SPI_CSN_PIN 21
 #endif
+#ifndef PICO_DEFAULT_I2C
+#define PICO_DEFAULT_I2C 1
+#endif
+#ifndef PICO_DEFAULT_I2C_SDA_PIN
+#define PICO_DEFAULT_I2C_SDA_PIN 6
+#endif
+#ifndef PICO_DEFAULT_I2C_SCL_PIN
+#define PICO_DEFAULT_I2C_SCL_PIN 7
+#endif
+#ifndef PICO_DEFAULT_LED_PIN
+#define PICO_DEFAULT_LED_PIN 2
+#endif
 
 // clocks (cmake -DFRANK_CPU_MHZ=... etc. override)
 #ifndef FRANK_CPU_MHZ
@@ -103,21 +115,30 @@ pico_board_cmake_set_default(PICO_FLASH_SIZE_BYTES, (16 * 1024 * 1024))
 #define FRANK_SD_DAT3 21
 #define FRANK_HAS_AUDIO 1
 #define FRANK_HAS_AUDIO_I2S 1
-#define FRANK_AUDIO_I2S_DATA 11
-#define FRANK_AUDIO_I2S_BCLK 12
-#define FRANK_AUDIO_I2S_LRCK 13
+#define FRANK_AUDIO_I2S_DATA 10
+#define FRANK_AUDIO_I2S_BCLK 11
+#define FRANK_AUDIO_I2S_LRCK 12
 #define FRANK_AUDIO_I2S_DAC "external module"
 #define FRANK_AUDIO_I2S_DAC_EXTERNAL_MODULE 1
 #define FRANK_HAS_AUDIO_PWM 1
-#define FRANK_AUDIO_PWM_RIGHT 11
+#define FRANK_AUDIO_PWM_RIGHT 10
+#define FRANK_AUDIO_PWM_LEFT 11
+#define FRANK_AUDIO_PWM_BEEPER 3
 #define FRANK_HAS_PS2 1
 #define FRANK_PS2_KBD_CLK 0
 #define FRANK_PS2_KBD_DAT 1
 #define FRANK_HAS_NESPAD 1
-#define FRANK_NESPAD_CLK 7
-#define FRANK_NESPAD_LATCH 8
-#define FRANK_NESPAD_DATA 9
-#define FRANK_NESPAD_DATA2 10
+#define FRANK_NESPAD_CLK 4
+#define FRANK_NESPAD_LATCH 5
+#define FRANK_NESPAD_DATA 6
+#define FRANK_NESPAD_DATA2 7
+#define FRANK_HAS_I2C 1
+#define FRANK_I2C_INST 1
+#define FRANK_I2C_SDA 6
+#define FRANK_I2C_SCL 7
+#define FRANK_HAS_LED 1
+#define FRANK_LED_PLAIN 2
+#define FRANK_TAPE_IN 17
 
 // PIO instance per driver, and the GPIO base each instance needs
 #define FRANK_PIO_VIDEO 1

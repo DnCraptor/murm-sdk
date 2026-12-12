@@ -97,7 +97,11 @@ void i2s_init(i2s_config_t *config) {
     dma_hw->ints1 = (1u << AUDIO_DMA_CH_A) | (1u << AUDIO_DMA_CH_B);
 
     /* Configure GPIO pins for the selected PIO */
+#if PICO_RP2040
+    uint pio_func = (audio_pio == pio0) ? GPIO_FUNC_PIO0 : GPIO_FUNC_PIO1;
+#else
     uint pio_func = (audio_pio == pio0) ? GPIO_FUNC_PIO0 : (audio_pio == pio1) ? GPIO_FUNC_PIO1 : GPIO_FUNC_PIO2;   /* frank-sdk: PIO2 too */
+#endif
     gpio_set_function(config->data_pin, pio_func);
     gpio_set_function(config->clock_pin_base, pio_func);
     gpio_set_function(config->clock_pin_base + 1, pio_func);

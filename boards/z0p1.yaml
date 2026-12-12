@@ -1,12 +1,12 @@
 # Z0P1: Waveshare RP2040-PiZero; not the RP2350-PiZero.
-# GPIO7 is shared by the legacy NES clock and the second USB socket (D-).
+# pico-bk ZERO wiring: NES on GP4..7, shared with UART1 and PIO USB.
 id: Z0P1
 name: Waveshare RP2040-PiZero
 covers: [Waveshare RP2040-PiZero, Z0P1]
 mcu: rp2040
 role: single
 sources:
-  - pico-nes boards/rp2040pizero.h
+  - pico-bk CMakeLists.txt ZERO, src/main.cpp (PWM right/left), src/util_Wii_Joy.h (I2C1)
   - https://files.waveshare.com/wiki/RP2040-PiZero/RP2040-PiZero.pdf
 flash: {bytes: 16M, part: W25Q128JVSI}
 clocks:
@@ -15,16 +15,19 @@ clocks:
   flash_mhz: 66
 console:
   default: usb
-  uart: {inst: 1, tx: 4, rx: 5}   # header TX/RX, not the legacy PS/2 pins
+  uart: {inst: 1, tx: 4, rx: 5}   # alternative to NES
 usb: {native: host, pio_usb_dp: 6}
 video:
   hdmi: {backend: pio, base: 22, clk: 28, data: 22, rgb_not_bgr: false, invert_pairs: false}
 sd: {mode: spi, spi: 0, clk: 18, cmd: 19, dat0: 20, dat3: 21}
 audio:
-  i2s: {data: 11, bclk: 12, lrck: 13, dac: external module}
-  pwm: {right: 11}
+  i2s: {data: 10, bclk: 11, lrck: 12, dac: external module}
+  pwm: {right: 10, left: 11, beeper: 3}
 ps2: {kbd_clk: 0, kbd_dat: 1}
-nespad: {clk: 7, latch: 8, data: 9, data2: 10}
+nespad: {clk: 4, latch: 5, data: 6, data2: 7}
+i2c: {inst: 1, sda: 6, scl: 7}   # Wii controller, alternative to NES or PIO USB
+led: {plain: 2}
+tape_in: 17
 pio:
   video: 1
   ps2: 0
@@ -33,4 +36,5 @@ pio:
   pio_usb: 0
 shared:
   - [audio.i2s, audio.pwm]
-  - [nespad, usb.pio_usb]
+  - [console.uart, nespad]
+  - [nespad, usb.pio_usb, i2c]
