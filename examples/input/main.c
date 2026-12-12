@@ -62,10 +62,15 @@ static void poll_events(void) {
     const uint32_t next[] = {frank_input_pad_nes(0), frank_input_pad_nes(1), frank_input_pad_usb()};
     const char *names[] = {"NES1", "NES2", "USB"};
     for (unsigned i = 0; i < 3; ++i) {
-        if (next[i] == pads[i]) continue;
-        pads[i] = next[i];
+        const uint32_t previous = pads[i];
+        const uint32_t current = next[i];
+        if (current == previous) continue;
+        pads[i] = current;
         ++pad_events;
-        if (events) printf("pad %s %05lx\n", names[i], (unsigned long)pads[i]);
+        if (events) printf("pad %s %05lx -> %05lx down %05lx up %05lx\n", names[i],
+                           (unsigned long)previous, (unsigned long)current,
+                           (unsigned long)(current & ~previous),
+                           (unsigned long)(previous & ~current));
     }
     frank_input_pad_axes(0, axes);
 }
