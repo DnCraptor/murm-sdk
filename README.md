@@ -1,6 +1,6 @@
-# frank-sdk
+# murm-sdk
 
-The common base of the FRANK RP2350 firmware: board definitions, the platform (clocks,
+The common base of the Murmulators RP2040/RP2350 firmware: board definitions, the platform (clocks,
 PSRAM, heap, console, reboot and hang recovery), drivers, examples, the fleet's
 hard-won lessons, and MCP servers that build, flash and check firmware on the bench.
 

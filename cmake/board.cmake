@@ -103,8 +103,8 @@ endif()
 # without it, both ports where the board has both, else the native port with
 # the UART console.
 if(FRANK_BOARD_MCU STREQUAL "rp2040")
-    # PIO-USB is described in the board file, but its input driver is not
-    # ported to RP2040 yet. Do not take GPIO7 or PIO0 from Z0P1's NES pads.
+    # RP2040: PIO-USB is experimental, explicitly selected by
+    # -DFRANK_USB_HOST=pio. Never take the NES pins/PIO from a default build.
     if(FRANK_BOARD_USB_NATIVE STREQUAL "host" AND FRANK_CONSOLE STREQUAL "uart")
         set(_host_default native)
     else()
@@ -121,8 +121,13 @@ else()
 endif()
 set(FRANK_USB_HOST "${_host_default}" CACHE STRING "USB host: native, pio, both or none")
 set_property(CACHE FRANK_USB_HOST PROPERTY STRINGS native pio both none)
-if(FRANK_BOARD_MCU STREQUAL "rp2040" AND (FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both"))
-    message(FATAL_ERROR "frank-sdk: RP2040 PIO-USB input support is not ported yet")
+if(FRANK_BOARD_MCU STREQUAL "rp2040")
+    if(FRANK_USB_HOST STREQUAL "both")
+        message(FATAL_ERROR "frank-sdk: RP2040 dual USB host (both) is not supported")
+    endif()
+    if(FRANK_USB_HOST STREQUAL "pio" AND NOT FRANK_BOARD STREQUAL "Z0P1")
+        message(FATAL_ERROR "frank-sdk: RP2040 PIO-USB is an opt-in for Z0P1 only")
+    endif()
 endif()
 if((FRANK_USB_HOST STREQUAL "native" OR FRANK_USB_HOST STREQUAL "both") AND FRANK_CONSOLE STREQUAL "usb")
     message(FATAL_ERROR "frank-sdk: the native USB port cannot be the host and the console: FRANK_CONSOLE=uart or none, or FRANK_USB_HOST=pio")
@@ -142,6 +147,14 @@ if((FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both") AND FRANK_B
 endif()
 if((FRANK_USB_HOST STREQUAL "pio" OR FRANK_USB_HOST STREQUAL "both") AND NOT FRANK_BOARD_PIO_USB_DP)
     message(FATAL_ERROR "frank-sdk: ${FRANK_BOARD} has no PIO-USB pins (boards/*.yaml usb.pio_usb_dp)")
+endif()
+if(FRANK_BOARD_MCU STREQUAL "rp2040" AND FRANK_USB_HOST STREQUAL "pio")
+    # Z0P1: GPIO6/7 are NES DATA1/2 and PIO0 has all 32 instructions
+    # occupied by the USB TX, RX and EOP programs. No NES or I2S alongside it.
+    set(FRANK_BOARD_HAS_NESPAD OFF)
+    set(FRANK_NO_NESPAD ON)
+    set(FRANK_NO_I2S ON)
+    message(STATUS "frank-sdk: experimental RP2040 PIO-USB: no NES or I2S with the USB host")
 endif()
 if(FRANK_USB_HOST STREQUAL "pio")
     # Pico-PIO-USB (sekigon-gonnoc, MIT): TinyUSB's rp2040 family script picks it

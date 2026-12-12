@@ -56,7 +56,10 @@ jobs:
           - {board: M1P1, example: video, opts: "-DFRANK_HDMI_DVI=ON"}
           - {board: M1P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
           - {board: M2P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: PCP1, example: video, opts: "-DFRANK_HDMI_DVI=ON"}
           - {board: PCP1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
+          - {board: PC, example: video, opts: "-DFRANK_HDMI_BACKEND=pio"}
+          - {board: PC, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
           - {board: Z0P1, example: video, opts: "-DFRANK_HDMI_BACKEND=murm"}
           - {board: M1P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}
@@ -66,6 +69,31 @@ jobs:
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2P1, example: video, opts: "-DFRANK_VIDEO_OUT=composite -DFRANK_TEST_COMPOSITE_PAL=ON"}
           - {board: M1P1, example: flash, opts: ""}
+          - {board: M1P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=pwm"}
+          - {board: M1P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=i2s"}
+          - {board: M2P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=pwm"}
+          - {board: M2P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=i2s"}
+          - {board: PCP1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=pwm"}
+          - {board: Z0P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=pwm"}
+          - {board: Z0P1, example: audio, opts: "-DFRANK_TEST_AUDIO_OUT=i2s"}
+          - {board: M1P1, example: sd, opts: ""}
+          - {board: M2P1, example: sd, opts: ""}
+          - {board: PCP1, example: sd, opts: ""}
+          - {board: Z0P1, example: sd, opts: ""}
+          - {board: M1P1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: M2P1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: PCP1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: Z0P1, example: input, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb"}
+          - {board: M1P1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
+          - {board: M2P1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
+          - {board: PCP1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
+          - {board: Z0P1, example: input, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_TEST_USB_ONLY=ON"}
+          - {board: Z0P1, example: input, opts: "-DFRANK_USB_HOST=pio -DFRANK_CONSOLE=usb"}
+          - {board: M1P1, example: diag, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb -DFRANK_HDMI_BACKEND=pio"}
+          - {board: M2P1, example: diag, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb -DFRANK_HDMI_BACKEND=pio"}
+          - {board: PCP1, example: diag, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb -DFRANK_HDMI_BACKEND=pio"}
+          - {board: Z0P1, example: diag, opts: "-DFRANK_USB_HOST=none -DFRANK_CONSOLE=usb -DFRANK_HDMI_BACKEND=pio"}
+          - {board: M2P1, example: diag, opts: "-DFRANK_USB_HOST=native -DFRANK_CONSOLE=uart -DFRANK_DIAG_USB_ONLY=ON -DFRANK_HDMI_BACKEND=pio"}
           - {board: M1, example: flash, opts: ""}
           - {board: M1, example: video, opts: "-DFRANK_VIDEO_OUT=composite"}
           - {board: M2, example: video, opts: "-DFRANK_VIDEO_OUT=vga"}

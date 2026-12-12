@@ -36,12 +36,12 @@ typedef struct {
 //=============================================================================
 
 /**
- * Initialize the unified PS/2 driver with both keyboard and mouse.
+ * Initialize the keyboard and optionally the mouse.
  * Sets up PIO program and claims state machines for keyboard and mouse.
  *
  * @param pio        PIO instance to use (pio0 or pio1)
  * @param kbd_clk    Keyboard clock pin (data must be kbd_clk + 1)
- * @param mouse_clk  Mouse clock pin (data must be mouse_clk + 1)
+ * @param mouse_clk  Mouse clock pin (data = mouse_clk + 1), or kbd_clk for keyboard only
  * @return true if initialization succeeded
  */
 bool ps2_init(PIO pio, uint kbd_clk, uint mouse_clk);

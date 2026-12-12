@@ -107,6 +107,10 @@ int main(void) {
 
     draw_background();
     frank_video_init();
+#if VIDEO_TEST_AUDIO
+    /* The example feeds the HDMI ring directly, without frank_audio_init(). */
+    frank_video_set_dvi(false);
+#endif
     make_palette();
     frank_video_set_row_callback(row);
 #if FRANK_TEST_COMPOSITE_PAL

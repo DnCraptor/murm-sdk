@@ -23,6 +23,10 @@
 #include "hardware/sync.h"
 #include "pico/stdlib.h"
 
+#if FRANK_NO_I2S   /* RP2040: the opt-in PIO-USB host owns the I2S PIO */
+#undef FRANK_HAS_AUDIO_I2S
+#undef FRANK_HAS_AUDIO_HAT
+#endif
 #include "i2s.h"
 /* a PCM5122 DAC HAT (boards/z0.yaml audio.hat): its I2C shares GPIO2/3 with
  * PS/2's keyboard, so it is probed only in a build without PS/2 */

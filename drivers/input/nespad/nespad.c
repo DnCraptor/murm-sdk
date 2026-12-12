@@ -13,36 +13,29 @@
 #include "hardware/gpio.h"
 
 /*
- * IRQ-triggered NES/SNES gamepad reader via PIO.
- * Based on pico-infonesPlus M1/M2 variant (shared latch/clock).
- *
- * The PIO SM idles at "irq wait 0" between reads — zero bus activity
- * until nespad_read() clears the IRQ to trigger a read cycle (~100µs).
- * This avoids continuous PIO traffic that can disrupt HSTX HDMI output.
+ * TX-triggered reader, using pico-bk's NES clock/latch sequence. CLK stays
+ * low while idle and during the latch pulse. The first sample is taken
+ * before the first rising clock edge, and both data pins are sampled together.
+ * Each request produces exactly one RX word; no free-running polls.
  */
+/* Sideset = CLK, SET = LATCH, IN = DATA1 (and DATA2 where present). */
+#ifdef FRANK_NESPAD_DATA2
+#if FRANK_NESPAD_DATA2 != FRANK_NESPAD_DATA + 1
+#error "NES: DATA2 must be DATA + 1"
+#endif
+#define NESPAD_INPUTS 2
+#else
+#define NESPAD_INPUTS 1
+#endif
 
-/* PIO program: M1/M2 variant (shared latch+clock, single data pin per SM)
- * Reads 8 bits (NES) with right-shift autopush.
- * Sideset = CLK pin (1 bit). Set = LATCH pin. In = DATA pin.
- *
- * .wrap_target
- *   irq    wait 0      side 1      ; idle with CLK HIGH, wait for CPU
- *   set    pins, 1     side 1 [10] ; LATCH HIGH, 11µs pulse
- *   set    x, 7        side 1      ; 8 buttons to read
- *   set    pins, 0     side 0      ; LATCH LOW, CLK LOW — first bit available
- *   in     pins, 1     side 0 [4]  ; read data bit, CLK LOW
- *   set    pins, 0     side 1 [4]  ; CLK HIGH (rising edge advances register)
- *   jmp    x--, 3      side 1      ; loop (jumps to "set pins,0 side 0")
- * .wrap
- */
 static const uint16_t nespad_program_instructions[] = {
-    0xD020, /*  0: irq    wait 0          side 1       */
-    0xFA01, /*  1: set    pins, 1         side 1 [10]  */
-    0xF027, /*  2: set    x, 7            side 1       */
-    0xE000, /*  3: set    pins, 0         side 0       */
-    0x4401, /*  4: in     pins, 1         side 0 [4]   */
-    0xF400, /*  5: set    pins, 0         side 1 [4]   */
-    0x1043, /*  6: jmp    x--, 3          side 1       */
+    0x80a0, /* 0: pull block          side 0       */
+    0xea01, /* 1: set pins, 1         side 0 [10]  */
+    0xe027, /* 2: set x, 7            side 0       */
+    0xe000, /* 3: set pins, 0         side 0       */
+    0x4400 | NESPAD_INPUTS, /* 4: in pins, NESPAD_INPUTS side 0 [4] */
+    0xf500, /* 5: set pins, 0         side 1 [5]   */
+    0x0044, /* 6: jmp x--, 4          side 0       */
 };
 
 #define NESPAD_WRAP_TARGET 0
@@ -57,6 +50,8 @@ static const struct pio_program nespad_program = {
 static PIO pio = PIO_INSTANCE(FRANK_PIO_NESPAD);   /* frank-sdk: the board's pio.nespad */
 static int8_t sm = -1;
 static bool pad_initialized = false;
+static bool read_pending;
+static uint32_t decode_buttons(uint8_t buttons);
 
 uint32_t nespad_state = 0;
 uint32_t nespad_state2 = 0;
@@ -64,6 +59,9 @@ uint32_t nespad_state2 = 0;
 bool nespad_begin(uint32_t cpu_khz, uint8_t clkPin, uint8_t dataPin,
                   uint8_t latPin)
 {
+#if NESPAD_INPUTS == 2
+    if (dataPin + 1 != FRANK_NESPAD_DATA2) return false;
+#endif
     sm = pio_claim_unused_sm(pio, false);
     if (sm < 0)
         return false;
@@ -87,21 +85,23 @@ bool nespad_begin(uint32_t cpu_khz, uint8_t clkPin, uint8_t dataPin,
     pio_gpio_init(pio, latPin);
 
     gpio_set_pulls(dataPin, true, false);
+#if NESPAD_INPUTS == 2
+    pio_gpio_init(pio, dataPin + 1);
+    gpio_set_pulls(dataPin + 1, true, false);
+#endif
+    pio_sm_set_consecutive_pindirs(pio, sm, dataPin, NESPAD_INPUTS, false);
+    pio_sm_set_consecutive_pindirs(pio, sm, clkPin, 1, true);
+    pio_sm_set_consecutive_pindirs(pio, sm, latPin, 1, true);
 
-    pio_sm_set_pindirs_with_mask(pio, sm,
-                                  (1u << clkPin) | (1u << latPin),
-                                  (1u << clkPin) | (1u << dataPin) |
-                                      (1u << latPin));
-
-    /* Right-shift, autopush at 8 bits */
-    sm_config_set_in_shift(&c, true, true, 8);
+    /* Eight clocks; each IN samples both ports on two-controller boards. */
+    sm_config_set_in_shift(&c, true, true, 8 * NESPAD_INPUTS);
     sm_config_set_clkdiv_int_frac(&c, cpu_khz / 1000, 0); /* 1 MHz */
 
-    pio_set_irq0_source_enabled(pio, (enum pio_interrupt_source)(pis_interrupt0 + sm), false);
     pio_sm_clear_fifos(pio, sm);
     pio_sm_init(pio, sm, offset, &c);
     pio_sm_set_enabled(pio, sm, true);
 
+    read_pending = false;
     pad_initialized = true;
     return true;
 }
@@ -109,9 +109,12 @@ bool nespad_begin(uint32_t cpu_khz, uint8_t clkPin, uint8_t dataPin,
 /* Trigger PIO read (non-blocking). Result ready in ~100µs via nespad_read_finish(). */
 void nespad_read_start(void)
 {
-    if (!pad_initialized || sm < 0)
+    if (!pad_initialized || sm < 0 || read_pending)
         return;
-    pio_interrupt_clear(pio, 0);
+    /* Only one outstanding request, including after a caller's timeout. */
+    if (pio_sm_is_tx_fifo_full(pio, sm)) return;
+    read_pending = true;
+    pio_sm_put(pio, sm, 0);
 }
 
 /* Wait for PIO read to complete and update nespad_state.
@@ -119,7 +122,7 @@ void nespad_read_start(void)
  * Uses timeout to avoid deadlock if PIO fails. */
 void nespad_read_finish(void)
 {
-    if (!pad_initialized || sm < 0)
+    if (!pad_initialized || sm < 0 || !read_pending)
         return;
 
     /* Wait up to ~500µs for PIO to push result (read takes ~100µs) */
@@ -128,13 +131,31 @@ void nespad_read_finish(void)
     if (pio_sm_is_rx_fifo_empty(pio, sm))
         return; /* timeout — keep previous state */
 
-    uint32_t raw = pio->rxf[sm];
+    uint32_t raw = pio_sm_get(pio, sm);
+    read_pending = false;
 
     /* 8-bit result in upper byte (right-shift autopush at 8 bits).
      * Bit order: 0x01=A, 0x02=B, 0x04=Sel, 0x08=Start,
      * 0x10=Up, 0x20=Down, 0x40=Left, 0x80=Right. */
     uint8_t buttons = (raw >> 24) ^ 0xFF;
+#if NESPAD_INPUTS == 2
+    uint16_t pairs = (uint16_t)(raw >> 16) ^ 0xFFFFu;
+    buttons = 0;
+    uint8_t buttons2 = 0;
+    for (unsigned i = 0; i < 8; ++i) {
+        buttons |= ((pairs >> (2 * i)) & 1u) << i;
+        buttons2 |= ((pairs >> (2 * i + 1)) & 1u) << i;
+    }
+#endif
+    nespad_state = decode_buttons(buttons);
+#if NESPAD_INPUTS == 2
+    nespad_state2 = decode_buttons(buttons2);
+#else
+    nespad_state2 = 0;
+#endif
+}
 
+static uint32_t decode_buttons(uint8_t buttons) {
     uint32_t state = 0;
     if (buttons & 0x01) state |= DPAD_A;
     if (buttons & 0x02) state |= DPAD_B;
@@ -145,8 +166,7 @@ void nespad_read_finish(void)
     if (buttons & 0x40) state |= DPAD_LEFT;
     if (buttons & 0x80) state |= DPAD_RIGHT;
 
-    nespad_state = state;
-    nespad_state2 = 0;
+    return state;
 }
 
 /* Convenience: trigger + block. Use start/finish for overlapped reads. */
@@ -154,7 +174,7 @@ void nespad_read_finish(void)
  * nespad_read_finish() returns at once. */
 bool nespad_read_ready(void)
 {
-    return pad_initialized && sm >= 0 && !pio_sm_is_rx_fifo_empty(pio, sm);
+    return pad_initialized && sm >= 0 && read_pending && !pio_sm_is_rx_fifo_empty(pio, sm);
 }
 
 void nespad_read(void)
