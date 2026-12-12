@@ -11,7 +11,7 @@
 #include "pico/stdlib.h"
 
 #define TEST_BYTES (1024u * 1024u)
-#define TEST_PATH "0:/murm-sdk-uat.bin"
+#define TEST_PATH "0:/frank-sdk-uat.bin"
 #define TEST_SEED 0x6d75726du
 static uint32_t block[1024];
 static FRESULT mount_result;
