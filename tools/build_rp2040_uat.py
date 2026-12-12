@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build the RP2040 bring-up UAT matrix; never flash a connected board."""
 import argparse
+import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -8,6 +10,80 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 BOARDS = ("M1P1", "M2P1", "PCP1", "Z0P1")
+PREFIX = {"M1P1": "m1p1", "M2P1": "m2p1", "PCP1": "PCp1", "Z0P1": "z0p1"}
+
+
+def cmake_definitions(args):
+    """Recognize both -Dname=value and -Dname:TYPE=value."""
+    definitions = {}
+    for arg in args:
+        match = re.fullmatch(r"-D([^:=]+)(?::[^=]+)?=(.*)", arg)
+        if match:
+            definitions[match[1]] = match[2]
+    return definitions
+
+
+def cached_sdk_path(build):
+    cache = build / "CMakeCache.txt"
+    if cache.is_file():
+        match = re.search(r"^PICO_SDK_PATH:[^=]+=(.+)$",
+                          cache.read_text(encoding="utf-8", errors="replace"), re.M)
+        if match:
+            return match[1].strip()
+    return None
+
+
+def sdk_version(sdk):
+    if not sdk:
+        return None
+    version_file = Path(sdk) / "pico_sdk_version.cmake"
+    if not version_file.is_file():
+        return None
+    contents = version_file.read_text(encoding="utf-8")
+    parts = []
+    for part in ("MAJOR", "MINOR", "REVISION"):
+        match = re.search(r"^\s*set\(PICO_SDK_VERSION_" + part + r"\s+(\d+)\s*\)",
+                          contents, re.M)
+        if not match:
+            return None
+        parts.append(match[1])
+    prerelease = re.search(r"^\s*set\(PICO_SDK_VERSION_PRE_RELEASE_ID\s+([^\s)]+)\s*\)",
+                           contents, re.M)
+    return ".".join(parts) + ("-" + prerelease[1].strip('"') if prerelease else "")
+
+
+def host_tool_args(cmake_args, build, build_root):
+    """Reuse the Pico VS Code packages; otherwise share Picotool per SDK version."""
+    explicit = cmake_definitions(cmake_args)
+    sdk = (explicit.get("PICO_SDK_PATH") or cached_sdk_path(build)
+           or os.environ.get("PICO_SDK_PATH"))
+    if sdk and not Path(sdk).is_absolute():
+        sdk = build / sdk
+    version = sdk_version(sdk)
+    home = Path.home() / ".pico-sdk"
+    extra = []
+    for tool in ("picotool", "pioasm"):
+        key = tool + "_DIR"
+        if key in explicit:
+            continue
+        override = os.environ.get(key)
+        if override:
+            extra.append(f"-D{key}:PATH={override}")
+        elif version:
+            # The same package locations as pico-vscode.cmake.
+            directory = home / ("picotool" if tool == "picotool" else "tools") / version / tool
+            if any((directory / name).is_file() for name in
+                   (f"{tool}Config.cmake", f"{tool}-config.cmake")):
+                extra.append(f"-D{key}:PATH={directory.as_posix()}")
+    # SDK's supported shared-install directory avoids one source build per
+    # variant even on a machine without Pico VS Code's prebuilt Picotool.
+    fetch = "PICOTOOL_FETCH_FROM_GIT_PATH"
+    if (version and "picotool_DIR" not in explicit
+            and not any(arg.startswith("-Dpicotool_DIR:") for arg in extra)
+            and fetch not in explicit and not os.environ.get(fetch)):
+        shared = build_root / "_host-tools" / "picotool" / version
+        extra.append(f"-D{fetch}:PATH={shared.as_posix()}")
+    return extra
 
 
 def variants(board):
@@ -48,9 +124,10 @@ def main():
         matrix = audio_variants(board) if args.audio else variants(board)
         for name, example, options in matrix:
             build = build_root / f"{prefix}-{name}"
-            target = output / f"{prefix}-{name}.uf2"
+            target = output / f"{PREFIX[board]}-{name}.uf2"
             configure = ["cmake", "-S", str(ROOT / "examples" / example), "-B", str(build),
-                         "-G", "Ninja", *args.cmake_arg, f"-DFRANK_BOARD={board}",
+                         "-G", "Ninja", *host_tool_args(args.cmake_arg, build, build_root),
+                         *args.cmake_arg, f"-DFRANK_BOARD={board}",
                          "-DFRANK_CONSOLE=usb", *options]
             compile_cmd = ["cmake", "--build", str(build)]
             print(f"\n--- {target.name} ---", flush=True)
@@ -61,7 +138,18 @@ def main():
             if not args.dry_run:
                 source = build / f"{prefix}_{example}.uf2"
                 output.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+                # On Windows a copy to a differently cased name can retain
+                # the old directory entry spelling. Replace that legacy file
+                # only after the new UF2 has been copied successfully.
+                if PREFIX[board] != prefix:
+                    legacy = output / f"{prefix}-{name}.uf2"
+                    temporary = target.with_suffix(".uf2.tmp")
+                    shutil.copyfile(source, temporary)
+                    if any(entry.name == legacy.name for entry in output.iterdir()):
+                        legacy.unlink()
+                    temporary.replace(target)
+                else:
+                    shutil.copyfile(source, target)
             count += 1
     print(f"{count} {'planned' if args.dry_run else 'built'} UF2 images in {output}")
 
