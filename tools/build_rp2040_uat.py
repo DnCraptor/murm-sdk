@@ -120,6 +120,8 @@ def main():
     stage.add_argument("--input-usb", action="store_true", help="build native USB HID tests (UART console)")
     stage.add_argument("--input-pio-usb", action="store_true",
                        help="experimental Z0P1 PIO-USB host test (USB CDC console)")
+    stage.add_argument("--diag", action="store_true", help="integration: HDMI, audio, SD, PS/2 and NES")
+    stage.add_argument("--diag-usb", action="store_true", help="integration with native USB HID and UART")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     build_root = args.build_dir.resolve()
@@ -136,6 +138,12 @@ def main():
             matrix = [("input", "input", ["-DFRANK_USB_HOST=none"])]
         elif args.input_usb:
             matrix = [("input-usb", "input", ["-DFRANK_USB_HOST=native", "-DFRANK_TEST_USB_ONLY=ON"])]
+        elif args.diag:
+            matrix = [("diag", "diag", ["-DFRANK_USB_HOST=none", "-DFRANK_DIAG_USB_ONLY=OFF",
+                                         "-DFRANK_VIDEO_OUT=hdmi", "-DFRANK_HDMI_BACKEND=pio", "-DFRANK_HDMI_DVI=OFF"])]
+        elif args.diag_usb:
+            matrix = [("diag-usb", "diag", ["-DFRANK_USB_HOST=native", "-DFRANK_DIAG_USB_ONLY=ON",
+                                             "-DFRANK_VIDEO_OUT=hdmi", "-DFRANK_HDMI_BACKEND=pio", "-DFRANK_HDMI_DVI=OFF"])]
         elif args.sd:
             matrix = [("sd", "sd", [])]
         elif args.audio:
@@ -148,7 +156,7 @@ def main():
             configure = ["cmake", "-S", str(ROOT / "examples" / example), "-B", str(build),
                          "-G", "Ninja", *host_tool_args(args.cmake_arg, build, build_root),
                          *args.cmake_arg, f"-DFRANK_BOARD={board}",
-                         f"-DFRANK_CONSOLE={'uart' if args.input_usb else 'usb'}", *options]
+                         f"-DFRANK_CONSOLE={'uart' if args.input_usb or args.diag_usb else 'usb'}", *options]
             compile_cmd = ["cmake", "--build", str(build)]
             print(f"\n--- {target.name} ---", flush=True)
             for cmd in (configure, compile_cmd):
