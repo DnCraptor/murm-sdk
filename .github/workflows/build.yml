@@ -129,10 +129,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: for ex in hello video diag; do rm -rf b-$ex && cmake -S host -B b-$ex -DAPP_DIR=$PWD/examples/$ex && cmake --build b-$ex || exit 1; done
+  # two real firmware on this SDK, their main with frank-sdk swapped for this
+  # one: an SDK change that breaks the firmware breaks the gate. Errors only:
+  # the firmware's own warnings are not this repository's
+  firmware:
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted", "frank-sdk"]') || fromJSON('["self-hosted", "frank-sdk-pr"]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [frank-idtech1, frank-war2]
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: frank-sdk}
+      - run: git clone --depth 1 https://github.com/rh1tech/${{ matrix.firmware }} fw && rm -rf fw/frank-sdk && cp -r frank-sdk fw/frank-sdk
+      - run: cmake -S fw -B b --fresh -G Ninja -DFRANK_BOARD=M2 -DPICO_SDK_PATH=$PICO_SDK_PATH
+      - run: cmake --build b
   # the one required check on main: every job above passed
   gate:
     if: always()
-    needs: [checks, examples, variants, host]
+    needs: [checks, examples, variants, host, firmware]
     runs-on: ubuntu-latest
     steps:
       - env: {NEEDS: "${{ toJSON(needs) }}"}
