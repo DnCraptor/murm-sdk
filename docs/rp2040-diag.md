@@ -1,8 +1,9 @@
-# RP2040 integration UAT: diag
+# Integration UAT: diag (RP2040 / RP2350)
 
-Use the existing diag example at board defaults. Start on M2P1; other boards
-can be tested later. The standard integration build keeps the native USB CDC
-console, PS/2 and NES. PIO-USB is not enabled.
+Use the same diag implementation and console commands on both MCUs at board
+defaults. Start on M2P1 and M2; other boards can be tested later. The standard
+integration build keeps the native USB CDC console, PS/2 and NES. PIO-USB is
+not enabled for these two targets.
 
 ```powershell
 python tools/build_rp2040_uat.py --diag --board m2p1
@@ -10,7 +11,16 @@ python tools/build_rp2040_uat.py --diag --board m2p1
 python tools/build_rp2040_uat.py --diag-usb --board m2p1
 ```
 
-Output `m2p1-diag.uf2` (or `m2p1-diag-usb.uf2`); the script also accepts the
+For RP2350 M2, use the same commands after building:
+
+```powershell
+cmake -S examples/diag -B build-m2-diag -G Ninja -DFRANK_BOARD=M2 -DFRANK_CONSOLE=usb -DFRANK_USB_HOST=none
+cmake --build build-m2-diag
+```
+
+Output `build-m2-diag/m2_diag.uf2` (HSTX by default).
+
+For RP2040, output `m2p1-diag.uf2` (or `m2p1-diag-usb.uf2`); the script also accepts the
 other three boards, with the usual prefixes. HDMI/PIO starts at 320x240
 indexed source, 640x480 output. A moving bar and 440 Hz HDMI tone are expected
 unless a previous `audio` command saved another output or DVI is forced.
@@ -31,8 +41,10 @@ unless a previous `audio` command saved another output or DVI is forced.
    avoid UART pin conflicts. See the standalone input UAT for wiring.
 
 `diagstat` prints bit masks of SDK-claimed DMA channels and PIO state machines,
-not the count of active transfers or used PIO instruction words. On the wired
-HDMI build, video claims DMA0..3 and two SM on PIO1; I2S claims DMA10/11 and one
+not the count of active transfers or used PIO instruction words. RP2350 reports
+all three PIOs and 16 DMA channels; RP2040 reports two PIOs and 12 DMA channels.
+SPI error counters are reported in SPI builds, not SDIO builds.
+On the wired RP2040 HDMI build, video claims DMA0..3 and two SM on PIO1; I2S claims DMA10/11 and one
 SM on PIO0. PS/2 + NES occupy two SM on M1P1/Z0P1, three on M2P1/PCP1.
 PWM claims two DMA channels, or four for PCP1's two slices. Check release and
 reclaim after switching. Audio consumed counts frames taken from the ring,
@@ -48,4 +60,5 @@ can allocate its retained buffer. A failed write/read/close/cleanup is FAIL.
 On Z0P1 RTC is blocked while its I2C pins belong to NES or PIO-USB.
 
 No flash/launcher writes, no composite optimization, no PIO-USB testing in
-this checkpoint. RP2350 diag's existing commands and main loop are unchanged.
+this checkpoint. The legacy `audio` command still reboots into its selected
+output on either MCU; `aswitch` tests live switching.
